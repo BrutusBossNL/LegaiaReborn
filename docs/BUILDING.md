@@ -12,8 +12,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 
 Outputs are ignored under `build/launcher/`. `LegaiaInspect.exe` is a developer
 console diagnostic and `LegaiaTests.exe` runs synthetic fixtures; neither is a
-game executable. All three are compiled for x64. `LegaiaReborn.exe` is a GUI app.
-Tests run without a game image. Do not add a personal ISO path to build scripts.
+game executable. All three are compiled for x64. `LegaiaReborn.exe` is a GUI app
+with disc inspection and the original runtime trial. Tests cover synthetic disc
+inputs and a full trial route without a game image. Do not add a personal ISO
+path to build scripts.
 
 `-ExecutionPolicy Bypass` applies to this PowerShell process only; it does not
 change the machine policy. Review the build script before running it.

@@ -27,6 +27,7 @@ Local results (2026-12-01, this initial source revision):
 
 CI results must be checked separately after the push.
 
-No translated game, runtime boot, graphics, audio, input, gameplay or packaging
-acceptance has occurred. Interactive GUI appearance and DPI behavior still need
-human review; compilation does not establish those properties.
+The original Windows trial builds locally, and an automated route verifies walls,
+collectibles, the locked gate, completion and reset. The test drives the model
+directly. Interactive keyboard focus, GUI appearance and DPI behavior remain
+unverified. PS2 translation, boot and gameplay acceptance are pending.

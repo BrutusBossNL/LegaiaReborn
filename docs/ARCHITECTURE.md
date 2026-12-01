@@ -1,7 +1,7 @@
 # Architecture and boundaries
 
-- `src/Launcher`: C# WinForms Windows entry point and one-window inspection UI.
-- `src/Core`: bounded, read-only ISO9660 and ELF32 inspection, SHA-256 identity.
+- `src/Launcher`: C# WinForms window with disc inspection and the runtime trial.
+- `src/Core`: bounded ISO9660 and ELF32 inspection and the original trial state.
 - `tools`: explicit-source build, CLI inspection and content allowlist checks.
 - `tests`: synthetic ISO/ELF fixtures, no game-derived bytes.
 - `assets/branding`: owner-supplied icon and logo.
@@ -21,3 +21,7 @@ Future manifests must bind disc hash, ELF hash, source revision, provider revisi
 compiler and configuration. Writes must be atomic, subprocess arguments separate,
 and local build outputs isolated from existing installations and saves. A playable
 status requires runtime integration and actual game acceptance evidence.
+
+The original trial keeps its tile map and game rules in `RuntimeTrial`.
+`TrialPanel` handles keyboard input and renders the current state. The rules
+run independently of WinForms for deterministic tests.

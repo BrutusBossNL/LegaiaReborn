@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased (foundation 0.1.0)
+## Unreleased
 
 ### New
 
+- Playable original Windows runtime trial in the launcher with keyboard input,
+  collision, three collectibles, a gate, and restart.
 - Windows x64 C# launcher using the supplied Legaia II Reborn logo and icon.
 - Local ISO9660 inspection, disc/ELF SHA-256 identity and bounded ELF32 MIPS checks.
 - Source-only repository rules, contribution policy, native recompilation research,

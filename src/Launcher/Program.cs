@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -22,7 +21,12 @@ namespace LegaiaReborn
     }
     sealed class Launcher : Form
     {
+        const string LauncherStatus = "Inspect a PS2 disc image or open the original Windows runtime trial.";
         readonly Button inspect = new Button { Text = "Select and inspect your ISO", AutoSize = true };
+        readonly Button openTrial = new Button { Text = "Play runtime trial", AutoSize = true };
+        readonly Label status = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(203, 169, 85) };
+        readonly TrialPanel trial = new TrialPanel { Dock = DockStyle.Fill, Visible = false };
+        readonly Panel content = new Panel { Dock = DockStyle.Fill };
         readonly TextBox report = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill,
             ScrollBars = ScrollBars.Vertical, BackColor = Color.FromArgb(22, 23, 24), ForeColor = Color.Gainsboro };
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Bottom, Visible = false, Style = ProgressBarStyle.Marquee };
@@ -45,14 +49,47 @@ namespace LegaiaReborn
             using (var stream = typeof(Launcher).Assembly.GetManifestResourceStream("LegaiaReborn.logo.png"))
             using (var image = Image.FromStream(stream)) logo.Image = new Bitmap(image);
             layout.Controls.Add(logo, 0, 0);
-            layout.Controls.Add(new Label { Text = "A forgotten legend. A new beginning.\nWindows foundation 0.1.0 - game build not available yet.", AutoSize = true,
-                ForeColor = Color.FromArgb(203, 169, 85) }, 0, 1);
+            status.Text = LauncherStatus;
+            layout.Controls.Add(status, 0, 1);
             inspect.Click += Inspect;
-            layout.Controls.Add(inspect, 0, 2);
-            report.Text = "1. Disc / ELF inspection: available\r\n2. Function analysis: planned\r\n3. C++ generation: planned\r\n4. Runtime and native linking: planned\r\n5. Gameplay validation: planned\r\n\r\nYour game files stay on this PC. Nothing is uploaded.\r\nThe full image is hashed, which may take a few minutes.";
-            layout.Controls.Add(report, 0, 3);
+            openTrial.Click += delegate { ShowTrial(!trial.Visible); };
+            trial.StateChanged += delegate { UpdateTrialStatus(); };
+            Deactivate += delegate { trial.ClearInput(); };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+            buttons.Controls.Add(inspect);
+            buttons.Controls.Add(openTrial);
+            layout.Controls.Add(buttons, 0, 2);
+            report.Text = "Disc and ELF inspection is available. PS2 translation and game runtime integration are pending.\r\n\r\nYour game files stay on this PC. Hashing reads the full image and may take a few minutes.";
+            content.Controls.Add(report);
+            content.Controls.Add(trial);
+            layout.Controls.Add(content, 0, 3);
             layout.Controls.Add(progress, 0, 4);
             Controls.Add(layout);
+        }
+        void ShowTrial(bool show)
+        {
+            report.Visible = !show;
+            trial.Visible = show;
+            openTrial.Text = show ? "Back to launcher" : "Play runtime trial";
+            inspect.Visible = !show;
+            if (show)
+            {
+                UpdateTrialStatus();
+                trial.Focus();
+            }
+            else
+            {
+                trial.ClearInput();
+                status.Text = LauncherStatus;
+            }
+        }
+
+        void UpdateTrialStatus()
+        {
+            status.Text = trial.Complete
+                ? "Trial complete. Press R to play again."
+                : (trial.Remaining == 0 ? "Gate open. Reach the green square." : "Collect the gold cells to open the gate. Remaining: " + trial.Remaining)
+                    + "\nMove with arrows or WASD. Press R to restart.";
         }
         async void Inspect(object sender, EventArgs e)
         {
@@ -60,6 +97,7 @@ namespace LegaiaReborn
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 inspect.Enabled = false;
+                openTrial.Enabled = false;
                 progress.Visible = true;
                 report.Text = "Reading disc metadata and calculating SHA-256...";
                 try
@@ -73,7 +111,7 @@ namespace LegaiaReborn
                 }
                 finally
                 {
-                    if (!IsDisposed) { inspect.Enabled = true; progress.Visible = false; }
+                    if (!IsDisposed) { inspect.Enabled = true; openTrial.Enabled = true; progress.Visible = false; }
                 }
             }
         }

@@ -4,7 +4,8 @@
 
 Build an independent Windows-first launcher and local native recompilation
 pipeline for Legaia 2: Duel Saga (PlayStation 2). The executable is
-`LegaiaReborn.exe`. The current milestone is source inspection, not gameplay.
+`LegaiaReborn.exe`. The current milestone includes source inspection and an
+original, playable Windows runtime trial. PS2 game integration remains pending.
 Read README.md, docs/ROADMAP.md and docs/RESEARCH.md before engine work.
 
 ## Content and provenance

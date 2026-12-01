@@ -16,12 +16,13 @@ try {
     try { $icon.Save($file) } finally { $file.Dispose(); $icon.Dispose() }
 } finally { [IconHandle]::DestroyIcon($handle) | Out-Null; $bitmap.Dispose(); $original.Dispose() }
 $core = Join-Path $root 'src\Core\DiscInspector.cs'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$out\LegaiaReborn.exe" "/win32icon:$out\LegaiaReborn.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core (Join-Path $root 'src\Launcher\Program.cs')
+$trial = Join-Path $root 'src\Core\RuntimeTrial.cs'
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$out\LegaiaReborn.exe" "/win32icon:$out\LegaiaReborn.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed.' }
 & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$out\LegaiaInspect.exe" $core (Join-Path $root 'tools\Inspect.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Inspector compilation failed.' }
 if ($Test) {
-    & $compiler /nologo /target:exe /platform:x64 "/out:$out\LegaiaTests.exe" $core (Join-Path $root 'tests\DiscInspectorTests.cs')
+    & $compiler /nologo /target:exe /platform:x64 "/out:$out\LegaiaTests.exe" $core $trial (Join-Path $root 'tests\DiscInspectorTests.cs') (Join-Path $root 'tests\RuntimeTrialTests.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
     & (Join-Path $out 'LegaiaTests.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Synthetic tests failed.' }

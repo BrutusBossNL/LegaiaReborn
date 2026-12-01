@@ -10,7 +10,7 @@ jobs:
       - name: Check tracked source allowlist
         shell: powershell
         run: ./tools/check-content.ps1 -Tracked
-      - name: Compile launcher and run synthetic parser tests
+      - name: Compile launcher and test disc parsing and trial rules
         shell: powershell
         run: ./tools/build.ps1 -Test
       - name: Check whitespace

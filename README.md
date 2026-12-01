@@ -8,8 +8,9 @@ An independent, open-source Windows-first project working toward a native
 recompilation of **Legaia 2: Duel Saga** for PlayStation 2.
 Launcher executable: **LegaiaReborn.exe**.
 
-**Foundation milestone: no playable game build is available.** The current C#
-launcher inspects a user-selected ISO9660 disc, hashes it locally, locates its
+**Current milestone: a playable Windows runtime trial with an original map.**
+The PS2 game build remains pending. The C# launcher also inspects a user-selected
+ISO9660 disc, hashes it locally, locates its
 BOOT2 ELF and validates ELF32 MIPS metadata. It neither extracts nor runs the game.
 An image hash identifies an input; it does not yet verify a supported game revision.
 
@@ -23,6 +24,10 @@ From a source checkout:
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 .\build\launcher\LegaiaReborn.exe
 ```
+
+Select **Play runtime trial** to play. Move with the arrow keys or WASD, collect
+three gold cells and enter the green gate. Press **R** to restart. The trial uses
+its own map and does not require an ISO.
 
 Choose your own legally obtained ISO in the launcher. Files remain on your PC;
 the launcher has no upload or telemetry functionality. The initial inspector

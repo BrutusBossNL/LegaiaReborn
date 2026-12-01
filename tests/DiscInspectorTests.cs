@@ -67,7 +67,9 @@ static class DiscInspectorTests
             Reject("load segment outside ELF", b => W32(b, 22 * 2048 + 56, uint.MaxValue));
             Reject("unmapped entry", b => W32(b, 22 * 2048 + 24, 0x200000));
             Reject("section table outside ELF", b => { W32(b, 22 * 2048 + 32, uint.MaxValue); W16(b, 22 * 2048 + 48, 1); });
-            Console.WriteLine("13 synthetic checks passed."); return 0;
+            Console.WriteLine("13 synthetic disc checks passed.");
+            RuntimeTrialTests.Run();
+            return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
     }
