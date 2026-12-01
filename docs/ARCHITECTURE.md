@@ -1,0 +1,23 @@
+# Architecture and boundaries
+
+- `src/Launcher`: C# WinForms Windows entry point and one-window inspection UI.
+- `src/Core`: bounded, read-only ISO9660 and ELF32 inspection, SHA-256 identity.
+- `tools`: explicit-source build, CLI inspection and content allowlist checks.
+- `tests`: synthetic ISO/ELF fixtures, no game-derived bytes.
+- `assets/branding`: owner-supplied icon and logo.
+- `local/`: ignored local reports and future settings.
+- `generated/`: ignored future translated C++ and analysis outputs.
+- `build/`: ignored compiled launcher and future local game builds.
+- `tools/vendor/`: ignored future verified provider checkouts.
+
+The launcher is deliberately separate from future C++ runtime code. It currently
+performs inspection in a worker task and updates UI only after completion. No
+source extraction, external process launch, provider download or game launch
+exists. ISO reads are bounded; the root directory is capped at 4 MiB, SYSTEM.CNF
+at 64 KiB, and the boot ELF at 64 MiB. Subdirectories, multi-extent files and
+interleaved files are rejected. Only the boot ELF's metadata is interpreted.
+
+Future manifests must bind disc hash, ELF hash, source revision, provider revision,
+compiler and configuration. Writes must be atomic, subprocess arguments separate,
+and local build outputs isolated from existing installations and saves. A playable
+status requires runtime integration and actual game acceptance evidence.

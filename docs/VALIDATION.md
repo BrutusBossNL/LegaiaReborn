@@ -1,0 +1,32 @@
+# Validation evidence
+
+The initial acceptance checks are:
+
+- Build the Windows x64 GUI and CLI with the .NET Framework compiler.
+- Run synthetic valid ISO/ELF and malformed-input tests, including bounds,
+  endian metadata, BOOT2 traversal and invalid ELF load/header tables.
+- Inspect the owner's local ISO read-only; keep detailed identity output ignored
+  under `local/`. This establishes metadata, not game compatibility.
+- Review staged source, run content allowlist and Git whitespace checks.
+
+Local results (2026-12-01, this initial source revision):
+
+- Windows x64 GUI, CLI and synthetic test executables compiled successfully with
+  `Framework64/v4.0.30319/csc.exe` using the .NET Framework libraries.
+- All 13 synthetic ISO/ELF checks passed.
+- Staged and tracked source allowlist checks and staged whitespace checks passed.
+  The built executable contains the logo resource and a readable native icon.
+  Git ignore checks cover the local report, launcher binary and generated source.
+- The owner's 2,373,025,792-byte disc was inspected read-only. Its BOOT2 file is
+  `SLUS_204.14;1`; the ELF has two program headers, entry `0x00100008`, and no
+  section symbol table. This is a local observation, not an accepted game hash
+  or evidence of game compatibility. Full hashes remain in the ignored
+  `local/disc-inspection.txt` report.
+- DekuForge policy reference: local checkout HEAD
+  `4ab2794eacb6aa04faa97f718b48df4f3b1af677` (working-tree documentation consulted).
+
+CI results must be checked separately after the push.
+
+No translated game, runtime boot, graphics, audio, input, gameplay or packaging
+acceptance has occurred. Interactive GUI appearance and DPI behavior still need
+human review; compilation does not establish those properties.

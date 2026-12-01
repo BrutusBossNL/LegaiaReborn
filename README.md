@@ -1,0 +1,58 @@
+<p align="center"><img src="assets/branding/logo.png" width="440" alt="Legaia II Reborn"></p>
+
+# Legaia II Reborn
+
+*A forgotten legend. A new beginning.*
+
+An independent, open-source Windows-first project working toward a native
+recompilation of **Legaia 2: Duel Saga** for PlayStation 2.
+Launcher executable: **LegaiaReborn.exe**.
+
+**Foundation milestone: no playable game build is available.** The current C#
+launcher inspects a user-selected ISO9660 disc, hashes it locally, locates its
+BOOT2 ELF and validates ELF32 MIPS metadata. It neither extracts nor runs the game.
+An image hash identifies an input; it does not yet verify a supported game revision.
+
+## Build and run on Windows
+
+Windows x64 with .NET Framework 4.8 and Windows PowerShell 5.1 is the initial
+baseline. No .NET SDK, NuGet packages or proprietary console SDK are required.
+From a source checkout:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
+.\build\launcher\LegaiaReborn.exe
+```
+
+Choose your own legally obtained ISO in the launcher. Files remain on your PC;
+the launcher has no upload or telemetry functionality. The initial inspector
+supports 2048-byte ISO9660 sectors and a root-directory BOOT2 executable only.
+Hashing reads the entire disc and may take several minutes.
+
+For developer diagnostics:
+
+```powershell
+.\build\launcher\LegaiaInspect.exe 'X:\YourGames\YourDump.iso'
+```
+
+## Native recompilation direction
+
+The proposed pipeline is ISO identification -> local ELF extraction -> function
+analysis -> R5900-to-C++ generation -> runtime integration -> native Windows
+linking -> gameplay validation. Only identification/inspection is implemented.
+PS2Recomp is the leading experimental candidate, not an integrated dependency.
+No engine can currently be selected or built by this launcher. A complete port
+needs game-specific EE, IOP, VU, GS, audio, input and filesystem integration.
+
+See [research](docs/RESEARCH.md), [architecture](docs/ARCHITECTURE.md),
+[roadmap](docs/ROADMAP.md), [build guide](docs/BUILDING.md),
+[validation](docs/VALIDATION.md) and [distribution policy](docs/DISTRIBUTION.md).
+
+## Contributions and content
+
+Original source is [MIT licensed](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md)
+and [AGENTS.md](AGENTS.md). Do not share game content in source, CI, issues,
+pull requests or releases. Game-derived code and outputs stay local and ignored.
+Our own source can be public while each player builds from their own game input.
+No affiliation with the original game's creators or rights holders is implied.
+Branding is supplied by the project owner; see [notices](THIRD_PARTY_NOTICES.md).

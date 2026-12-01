@@ -1,0 +1,19 @@
+# Roadmap
+
+1. **Foundation (implemented):** public source, project rules, Windows C# launcher,
+   read-only disc/ELF inspector, content checks and synthetic CI.
+2. **Input identity:** identify the owner's disc region/revision; maintain reviewed
+   supported hashes. Add bounded local extraction with atomic input manifests.
+3. **Provider evaluation:** audit and pin PS2Recomp plus dependencies; compile with
+   MSVC/CMake, verify synthetic R5900 instruction behavior and function discovery.
+4. **Local translation:** analyze ELF/functions and overlays; generate C++ locally,
+   establish reproducible source-to-native build manifests. No hosted game CI.
+5. **Runtime bring-up:** EE/IOP, memory, syscalls, filesystem, DMA, VU/GS rendering,
+   audio, timing and input. Distinguish stubs from real implementations.
+6. **Game acceptance:** cold boot, title screen, new game, movement, battle, menus,
+   audio/video, save/load, long sessions and progression; record hardware/results.
+7. **Launcher build flow:** verified tool provisioning, cancellation, safe local
+   rebuilds, isolated installation, recovery and release allowlist packaging.
+
+Windows comes first. Other platforms, modding and enhancements have no committed
+dates. No full-game build or gameplay stage is currently implemented.
