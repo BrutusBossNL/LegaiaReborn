@@ -25,3 +25,8 @@ status requires runtime integration and actual game acceptance evidence.
 The original trial keeps its tile map and game rules in `RuntimeTrial`.
 `TrialPanel` handles keyboard input and renders the current state. The rules
 run independently of WinForms for deterministic tests.
+
+`GamepadInput` reads normalized SDL buttons and axes. The launcher polls on the
+UI thread while the trial view is open and applies actions while it has focus.
+`tools/build-recomp-smoke.ps1` is separate from the launcher and writes an
+original native arithmetic fixture to ignored build and generated directories.

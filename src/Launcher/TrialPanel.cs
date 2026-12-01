@@ -32,6 +32,11 @@ namespace LegaiaReborn
             NotifyChange();
         }
 
+        public void MoveWithController(Direction direction)
+        {
+            if (held.Count == 0) Step(direction);
+        }
+
         public void ClearInput()
         {
             movement.Stop();

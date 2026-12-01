@@ -31,3 +31,11 @@ The original Windows trial builds locally, and an automated route verifies walls
 collectibles, the locked gate, completion and reset. The test drives the model
 directly. Interactive keyboard focus, GUI appearance and DPI behavior remain
 unverified. PS2 translation, boot and gameplay acceptance are pending.
+
+- The Windows x64 controller build loaded SDL 3.4.22, registered 575 community
+  mappings, and polled SDL. Direction and dead zone tests passed. No physical
+  controllers were exercised.
+- LLVM-MinGW from the local DekuForge development toolchain compiled the
+  original arithmetic fixture. The native EXE checked wraparound, sign
+  extension, zero-register semantics and immediate OR. This test covers only
+  its fixed instructions and expected registers.

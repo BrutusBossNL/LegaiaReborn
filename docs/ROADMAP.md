@@ -4,6 +4,8 @@
    read-only disc/ELF inspector, content checks and synthetic CI.
    The launcher also includes an original playable runtime trial for Windows
    keyboard input, drawing, collision and a complete objective loop.
+   The trial also supports SDL gamepad input. An original arithmetic fixture
+   exercises C++ generation and native compilation independently.
 2. **Input identity:** identify the owner's disc region/revision; maintain reviewed
    supported hashes. Add bounded local extraction with atomic input manifests.
 3. **Provider evaluation:** audit and pin PS2Recomp plus dependencies; compile with

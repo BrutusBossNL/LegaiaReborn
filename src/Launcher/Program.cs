@@ -26,6 +26,10 @@ namespace LegaiaReborn
         readonly Button openTrial = new Button { Text = "Play runtime trial", AutoSize = true };
         readonly Label status = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(203, 169, 85) };
         readonly TrialPanel trial = new TrialPanel { Dock = DockStyle.Fill, Visible = false };
+        readonly GamepadInput gamepad = new GamepadInput(AppDomain.CurrentDomain.BaseDirectory);
+        readonly Timer padTimer = new Timer { Interval = 20 };
+        Direction padDirection;
+        int nextPadMove;
         readonly Panel content = new Panel { Dock = DockStyle.Fill };
         readonly TextBox report = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill,
             ScrollBars = ScrollBars.Vertical, BackColor = Color.FromArgb(22, 23, 24), ForeColor = Color.Gainsboro };
@@ -54,7 +58,9 @@ namespace LegaiaReborn
             inspect.Click += Inspect;
             openTrial.Click += delegate { ShowTrial(!trial.Visible); };
             trial.StateChanged += delegate { UpdateTrialStatus(); };
-            Deactivate += delegate { trial.ClearInput(); };
+            Deactivate += delegate { trial.ClearInput(); padDirection = Direction.None; };
+            padTimer.Tick += delegate { PollController(); };
+            Disposed += delegate { padTimer.Dispose(); gamepad.Dispose(); };
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
             buttons.Controls.Add(inspect);
             buttons.Controls.Add(openTrial);
@@ -70,6 +76,7 @@ namespace LegaiaReborn
         {
             report.Visible = !show;
             trial.Visible = show;
+            padTimer.Enabled = show && gamepad.Ready;
             openTrial.Text = show ? "Back to launcher" : "Play runtime trial";
             inspect.Visible = !show;
             if (show)
@@ -80,6 +87,8 @@ namespace LegaiaReborn
             else
             {
                 trial.ClearInput();
+                gamepad.ClosePad();
+                padDirection = Direction.None;
                 status.Text = LauncherStatus;
             }
         }
@@ -89,7 +98,25 @@ namespace LegaiaReborn
             status.Text = trial.Complete
                 ? "Trial complete. Press R to play again."
                 : (trial.Remaining == 0 ? "Gate open. Reach the green square." : "Collect the gold cells to open the gate. Remaining: " + trial.Remaining)
-                    + "\nMove with arrows or WASD. Press R to restart.";
+                    + "\nMove with arrows, WASD, D-pad or left stick. Restart with R or Start.";
+            status.Text += "\n" + gamepad.Status + (gamepad.MappingError == null ? "" : " " + gamepad.MappingError);
+        }
+
+        void PollController()
+        {
+            string previousStatus = gamepad.Status;
+            bool restart;
+            Direction direction = gamepad.Poll(out restart);
+            if (previousStatus != gamepad.Status) UpdateTrialStatus();
+            if (Form.ActiveForm != this) return;
+            if (restart) trial.ResetTrial();
+            int now = Environment.TickCount;
+            if (direction != Direction.None && (direction != padDirection || unchecked(now - nextPadMove) >= 0))
+            {
+                trial.MoveWithController(direction);
+                nextPadMove = unchecked(now + 115);
+            }
+            padDirection = direction;
         }
         async void Inspect(object sender, EventArgs e)
         {

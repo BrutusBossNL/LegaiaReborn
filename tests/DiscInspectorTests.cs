@@ -47,7 +47,7 @@ static class DiscInspectorTests
         catch (EndOfStreamException) { Console.WriteLine("PASS " + name); return; }
         throw new Exception("Accepted malformed fixture: " + name);
     }
-    static int Main()
+    static int Main(string[] args)
     {
         try
         {
@@ -69,6 +69,7 @@ static class DiscInspectorTests
             Reject("section table outside ELF", b => { W32(b, 22 * 2048 + 32, uint.MaxValue); W16(b, 22 * 2048 + 48, 1); });
             Console.WriteLine("13 synthetic disc checks passed.");
             RuntimeTrialTests.Run();
+            GamepadTests.Run(Array.IndexOf(args, "--controllers") >= 0);
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

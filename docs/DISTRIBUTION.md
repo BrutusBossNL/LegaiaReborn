@@ -10,6 +10,9 @@ Source CI compiles and tests synthetic fixtures only and does not upload
 artifacts. A future launcher-only package must use an explicit allowlist:
 `LegaiaReborn.exe`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and documented required
 runtime notices. Verify embedded resources and dependency licenses before upload.
+For a controller-enabled package, also include the verified `SDL3.dll`,
+`gamecontrollerdb.txt`, `SDL-LICENSE.txt` and
+`SDL-GameControllerDB-LICENSE.txt`. Local mapping overrides stay with the user.
 Never recursively package `build/`, `local/`, `generated/` or a provider checkout.
 
 No release has been published. A push to `main` is source delivery, not a stable

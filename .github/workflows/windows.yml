@@ -12,7 +12,15 @@ jobs:
         run: ./tools/check-content.ps1 -Tracked
       - name: Compile launcher and test disc parsing and trial rules
         shell: powershell
-        run: ./tools/build.ps1 -Test
+        run: ./tools/build.ps1 -Test -WithControllers
+      - name: Compile and run original native recompilation fixture
+        shell: powershell
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC was not found on the runner.' }
+          & (Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          ./tools/build-recomp-smoke.ps1
       - name: Check whitespace
         run: git diff --check
       # No game inputs or build artifacts are uploaded.

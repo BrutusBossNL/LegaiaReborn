@@ -4,6 +4,9 @@
 
 ### New
 
+- SDL3 controller input for the runtime trial with a community mapping database,
+  local mapping overrides, reconnect, D-pad and stick movement, and Start to restart.
+- Original R5900 arithmetic fixture that emits C++ and verifies a native Windows build.
 - Playable original Windows runtime trial in the launcher with keyboard input,
   collision, three collectibles, a gate, and restart.
 - Windows x64 C# launcher using the supplied Legaia II Reborn logo and icon.

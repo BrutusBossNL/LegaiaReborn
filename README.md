@@ -28,6 +28,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 Select **Play runtime trial** to play. Move with the arrow keys or WASD, collect
 three gold cells and enter the green gate. Press **R** to restart. The trial uses
 its own map and does not require an ISO.
+For controller input build with `-WithControllers`. SDL supports D-pad and
+left-stick movement plus Start to restart. See [controller setup and custom
+mappings](docs/CONTROLLERS.md).
 
 Choose your own legally obtained ISO in the launcher. Files remain on your PC;
 the launcher has no upload or telemetry functionality. The initial inspector
@@ -44,7 +47,9 @@ For developer diagnostics:
 
 The proposed pipeline is ISO identification -> local ELF extraction -> function
 analysis -> R5900-to-C++ generation -> runtime integration -> native Windows
-linking -> gameplay validation. Only identification/inspection is implemented.
+linking -> gameplay validation. Disc inspection is available. The build tools
+also translate an original R5900 arithmetic fixture into C++ and compile it
+to a native Windows executable. See the [build guide](docs/BUILDING.md).
 PS2Recomp is the leading experimental candidate, not an integrated dependency.
 No engine can currently be selected or built by this launcher. A complete port
 needs game-specific EE, IOP, VU, GS, audio, input and filesystem integration.
