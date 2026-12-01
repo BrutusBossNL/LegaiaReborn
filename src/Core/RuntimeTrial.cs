@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.IO;
 
 namespace LegaiaReborn
 {
@@ -43,6 +45,54 @@ namespace LegaiaReborn
         }
 
         public char TileAt(int x, int y) { return tiles[x, y]; }
+
+        public string Save()
+        {
+            int collected = 0, index = 0;
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                    if (Map[y][x] == '*')
+                    {
+                        if (tiles[x, y] == '.') collected |= 1 << index;
+                        index++;
+                    }
+            return string.Format(CultureInfo.InvariantCulture, "trial-1,{0},{1},{2}", X, Y, collected);
+        }
+
+        public void Load(string data)
+        {
+            string[] fields = data.Split(',');
+            int x, y, collected;
+            if (fields.Length != 4 || fields[0] != "trial-1" ||
+                !int.TryParse(fields[1], out x) || !int.TryParse(fields[2], out y) ||
+                !int.TryParse(fields[3], out collected) || collected < 0 || collected > 7 ||
+                x < 0 || x >= Width || y < 0 || y >= Height || Map[y][x] == '#' ||
+                (Map[y][x] == 'G' && collected != 7))
+                throw new InvalidDataException("This save does not match the runtime trial.");
+
+            int index = 0;
+            for (int row = 0; row < Height; row++)
+                for (int column = 0; column < Width; column++)
+                    if (Map[row][column] == '*')
+                    {
+                        if (column == x && row == y && (collected & (1 << index)) == 0)
+                            throw new InvalidDataException("This save has inconsistent collectible progress.");
+                        index++;
+                    }
+
+            Reset();
+            index = 0;
+            for (int row = 0; row < Height; row++)
+                for (int column = 0; column < Width; column++)
+                    if (Map[row][column] == '*' && (collected & (1 << index++)) != 0)
+                    {
+                        tiles[column, row] = '.';
+                        Remaining--;
+                    }
+            X = x;
+            Y = y;
+            Complete = Map[y][x] == 'G';
+        }
 
         public bool Move(Direction direction)
         {

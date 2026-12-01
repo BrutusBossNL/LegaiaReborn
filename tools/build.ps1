@@ -18,7 +18,7 @@ try {
 $core = Join-Path $root 'src\Core\DiscInspector.cs'
 $trial = Join-Path $root 'src\Core\RuntimeTrial.cs'
 $gamepad = Join-Path $root 'src\Launcher\GamepadInput.cs'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$out\LegaiaReborn.exe" "/win32icon:$out\LegaiaReborn.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$out\LegaiaReborn.exe" "/win32icon:$out\LegaiaReborn.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs') (Join-Path $root 'src\Launcher\LauncherStore.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed.' }
 & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$out\LegaiaInspect.exe" $core (Join-Path $root 'tools\Inspect.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Inspector compilation failed.' }

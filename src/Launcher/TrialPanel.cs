@@ -14,6 +14,14 @@ namespace LegaiaReborn
         public event EventHandler StateChanged;
         public int Remaining { get { return trial.Remaining; } }
         public bool Complete { get { return trial.Complete; } }
+        public string SaveTrial() { return trial.Save(); }
+
+        public void LoadTrial(string data)
+        {
+            trial.Load(data);
+            ClearInput();
+            NotifyChange();
+        }
 
         public TrialPanel()
         {

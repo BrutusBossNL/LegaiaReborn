@@ -4,6 +4,9 @@
 
 ### New
 
+- Windows launcher with a branded sidebar, Play, Build, Saves and Settings.
+- Local trial save and load, persisted ISO and controller settings, and
+  asynchronous boot ELF preparation from the Build screen.
 - Developer CLI export for validated PS2 boot ELFs with a local input manifest
   and SHA-256 checksums.
 - SDL3 controller input for the runtime trial with a community mapping database,

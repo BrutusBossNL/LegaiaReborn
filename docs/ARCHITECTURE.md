@@ -1,6 +1,6 @@
 # Architecture and boundaries
 
-- `src/Launcher`: C# WinForms window with disc inspection and the runtime trial.
+- `src/Launcher`: C# WinForms window with Play, Build, Saves and Settings.
 - `src/Core`: bounded ISO9660 and ELF32 inspection and the original trial state.
 - `tools`: explicit-source build, CLI inspection and content allowlist checks.
 - `tests`: synthetic ISO/ELF fixtures, no game-derived bytes.
@@ -10,12 +10,10 @@
 - `build/`: ignored compiled launcher and future local game builds.
 - `tools/vendor/`: ignored future verified provider checkouts.
 
-The launcher is deliberately separate from future C++ runtime code. It currently
-performs inspection in a worker task and updates UI only after completion. No
-source extraction, external process launch, provider download or game launch
-exists in the launcher UI. The developer CLI optionally exports the validated
-boot ELF and its manifest to a new local directory. ISO reads are bounded;
-the root directory is capped at 4 MiB, SYSTEM.CNF
+The Build screen inspects the ISO or exports its boot ELF and manifest in a
+worker task. It creates a separate input directory per export. The CLI exposes
+the same capability. Native translation and linking remain pending.
+ISO reads are bounded. The root directory is capped at 4 MiB, SYSTEM.CNF
 at 64 KiB, and the boot ELF at 64 MiB. Subdirectories, multi-extent files and
 interleaved files are rejected. Only the boot ELF's metadata is interpreted.
 
@@ -27,6 +25,8 @@ status requires runtime integration and actual game acceptance evidence.
 The original trial keeps its tile map and game rules in `RuntimeTrial`.
 `TrialPanel` handles keyboard input and renders the current state. The rules
 run independently of WinForms for deterministic tests.
+The launcher persists one validated runtime trial save and preferences under
+`%LOCALAPPDATA%/LegaiaReborn/local` using temporary files and atomic replacement.
 
 `GamepadInput` reads normalized SDL buttons and axes. The launcher polls on the
 UI thread while the trial view is open and applies actions while it has focus.

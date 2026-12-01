@@ -29,8 +29,7 @@ CI results must be checked separately after the push.
 
 The original Windows trial builds locally, and an automated route verifies walls,
 collectibles, the locked gate, completion and reset. The test drives the model
-directly. Interactive keyboard focus, GUI appearance and DPI behavior remain
-unverified. PS2 translation, boot and gameplay acceptance are pending.
+directly. PS2 translation, boot and gameplay acceptance are pending.
 
 - The Windows x64 controller build loaded SDL 3.4.22, registered 575 community
   mappings, and polled SDL. Direction and dead zone tests passed. No physical
@@ -43,3 +42,8 @@ unverified. PS2 translation, boot and gameplay acceptance are pending.
   file matched the SHA-256 in its manifest when checked separately with
   PowerShell. Synthetic tests checked the output bytes, manifest, no-overwrite
   behavior and rejection of an invalid ELF without output.
+- An offscreen Windows GUI smoke test exercised navigation, background ISO
+  export with a synthetic disc, settings persistence, trial start and loading
+  a saved position back into Play. The Play screen was inspected at its default
+  size. Interactive keyboard focus, physical controllers and other DPI settings
+  remain unverified.

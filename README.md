@@ -9,9 +9,9 @@ recompilation of **Legaia 2: Duel Saga** for PlayStation 2.
 Launcher executable: **LegaiaReborn.exe**.
 
 **Current milestone: a playable Windows runtime trial with an original map.**
-The PS2 game build remains pending. The C# launcher also inspects a user-selected
-ISO9660 disc, hashes it locally, locates its
-BOOT2 ELF and validates ELF32 MIPS metadata. It neither extracts nor runs the game.
+The PS2 game build remains pending. The C# launcher inspects a user-selected
+ISO9660 disc, hashes it locally, and validates its BOOT2 ELF32 MIPS metadata.
+**Build** can export that ELF and its hash manifest for local analysis.
 An image hash identifies an input; it does not yet verify a supported game revision.
 
 ## Build and run on Windows
@@ -25,12 +25,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 .\build\launcher\LegaiaReborn.exe
 ```
 
-Select **Play runtime trial** to play. Move with the arrow keys or WASD, collect
+In **Play**, select **Play runtime trial**. Move with the arrow keys or WASD, collect
 three gold cells and enter the green gate. Press **R** to restart. The trial uses
 its own map and does not require an ISO.
 For controller input build with `-WithControllers`. SDL supports D-pad and
 left-stick movement plus Start to restart. See [controller setup and custom
 mappings](docs/CONTROLLERS.md).
+
+**Saves** stores and restores one runtime trial slot. **Settings** saves the
+selected ISO path and whether controller input is enabled. Both use the local
+data folder shown in Settings.
 
 Choose your own legally obtained ISO in the launcher. Files remain on your PC;
 the launcher has no upload or telemetry functionality. The initial inspector

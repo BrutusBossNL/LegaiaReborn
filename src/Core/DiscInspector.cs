@@ -25,7 +25,7 @@ namespace LegaiaReborn
                 "\r\nEntry: 0x" + EntryPoint.ToString("X8") +
                 "\r\nProgram headers: " + ProgramHeaders +
                 "\r\nSymbol table: " + (HasSymbolTable ? "present" : "absent") +
-                "\r\n\r\nInspection only. Game identity is not yet verified against a known hash.\r\n" +
+                "\r\n\r\nGame identity is not yet verified against a known hash.\r\n" +
                 "Translation, runtime integration and gameplay validation are not implemented.";
         }
     }

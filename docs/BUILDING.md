@@ -51,3 +51,7 @@ The parent directory must exist and must not traverse directory links. An
 existing destination is rejected. The JSON manifest records the ISO and ELF
 sizes and SHA-256 hashes, the original boot filename, and the ELF entry point.
 There is no need to extract the rest of the disc for this step.
+
+The launcher's **Build** screen exposes the same export with **Prepare build
+input**. It creates a fresh directory under the local data folder displayed
+in **Settings**. The build area displays the result and output location.

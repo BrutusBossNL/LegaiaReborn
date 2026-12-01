@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using LegaiaReborn;
 
 static class RuntimeTrialTests
@@ -33,6 +34,14 @@ static class RuntimeTrialTests
         Walk(trial, firstTwoCells + "RRRRU");
         Check(trial.Remaining == 1 && trial.TileAt(9, 3) == '.', "Cell tracking failed.");
         Check(!trial.Move(Direction.Up) && !trial.Complete, "Gate opened early.");
+        var restored = new RuntimeTrial();
+        restored.Load(trial.Save());
+        Check(restored.X == trial.X && restored.Y == trial.Y && restored.Remaining == 1, "Save did not restore position and cells.");
+        try { restored.Load("trial-1,13,1,1"); throw new Exception("Invalid gate save accepted."); }
+        catch (InvalidDataException) { }
+        Check(restored.Save() == trial.Save(), "An invalid save changed the current session.");
+        Walk(restored, "DDDDDUUUUUU");
+        Check(restored.Complete, "Restored trial was not playable.");
         Walk(trial, "DDDDDUUUUUU");
         Check(trial.Complete && trial.Remaining == 0, "Win condition failed.");
         Check(!trial.Move(Direction.Down), "Movement continued after winning.");
