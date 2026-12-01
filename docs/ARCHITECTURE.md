@@ -13,7 +13,9 @@
 The launcher is deliberately separate from future C++ runtime code. It currently
 performs inspection in a worker task and updates UI only after completion. No
 source extraction, external process launch, provider download or game launch
-exists. ISO reads are bounded; the root directory is capped at 4 MiB, SYSTEM.CNF
+exists in the launcher UI. The developer CLI optionally exports the validated
+boot ELF and its manifest to a new local directory. ISO reads are bounded;
+the root directory is capped at 4 MiB, SYSTEM.CNF
 at 64 KiB, and the boot ELF at 64 MiB. Subdirectories, multi-extent files and
 interleaved files are rejected. Only the boot ELF's metadata is interpreted.
 

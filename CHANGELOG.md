@@ -4,6 +4,8 @@
 
 ### New
 
+- Developer CLI export for validated PS2 boot ELFs with a local input manifest
+  and SHA-256 checksums.
 - SDL3 controller input for the runtime trial with a community mapping database,
   local mapping overrides, reconnect, D-pad and stick movement, and Start to restart.
 - Original R5900 arithmetic fixture that emits C++ and verifies a native Windows build.

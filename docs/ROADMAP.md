@@ -6,8 +6,8 @@
    keyboard input, drawing, collision and a complete objective loop.
    The trial also supports SDL gamepad input. An original arithmetic fixture
    exercises C++ generation and native compilation independently.
-2. **Input identity:** identify the owner's disc region/revision; maintain reviewed
-   supported hashes. Add bounded local extraction with atomic input manifests.
+2. **Input identity:** the developer CLI exports a bounded boot ELF with an
+   atomic input manifest. Reviewed supported hashes are still pending.
 3. **Provider evaluation:** audit and pin PS2Recomp plus dependencies; compile with
    MSVC/CMake, verify synthetic R5900 instruction behavior and function discovery.
 4. **Local translation:** analyze ELF/functions and overlays; generate C++ locally,

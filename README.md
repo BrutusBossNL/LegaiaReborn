@@ -43,6 +43,16 @@ For developer diagnostics:
 .\build\launcher\LegaiaInspect.exe 'X:\YourGames\YourDump.iso'
 ```
 
+To prepare a boot ELF for local tooling:
+
+```powershell
+New-Item -ItemType Directory -Force local
+.\build\launcher\LegaiaInspect.exe --export-boot 'X:\YourGames\YourDump.iso' 'local\ps2-boot'
+```
+
+The export writes `boot.elf` and an SHA-256 manifest to a new directory.
+Keep both local. This step does not translate or launch the ELF.
+
 ## Native recompilation direction
 
 The proposed pipeline is ISO identification -> local ELF extraction -> function

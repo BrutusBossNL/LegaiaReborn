@@ -68,10 +68,57 @@ static class DiscInspectorTests
             Reject("unmapped entry", b => W32(b, 22 * 2048 + 24, 0x200000));
             Reject("section table outside ELF", b => { W32(b, 22 * 2048 + 32, uint.MaxValue); W16(b, 22 * 2048 + 48, 1); });
             Console.WriteLine("13 synthetic disc checks passed.");
+            CheckBootExport();
             RuntimeTrialTests.Run();
             GamepadTests.Run(Array.IndexOf(args, "--controllers") >= 0);
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+
+    static void CheckBootExport()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ps2-export-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        string iso = Path.Combine(root, "fixture.iso");
+        string target = Path.Combine(root, "result");
+        try
+        {
+            byte[] disc = Fixture();
+            File.WriteAllBytes(iso, disc);
+            var report = DiscInspector.ExportBootElf(iso, target);
+            byte[] expected = new byte[256];
+            Array.Copy(disc, 22 * 2048, expected, 0, expected.Length);
+            string elf = Path.Combine(target, "boot.elf");
+            string manifest = File.ReadAllText(Path.Combine(target, "input.json"));
+            if (Convert.ToBase64String(File.ReadAllBytes(elf)) != Convert.ToBase64String(expected) ||
+                !manifest.Contains(report.ImageSha256) || !manifest.Contains(report.ElfSha256) ||
+                !manifest.Contains("\"elfBytes\": 256"))
+                throw new Exception("Export bytes or manifest do not match the fixture.");
+            ExpectExportFailure(iso, target);
+            disc[22 * 2048] = 0;
+            File.WriteAllBytes(iso, disc);
+            string invalidTarget = Path.Combine(root, "invalid");
+            ExpectExportFailure(iso, invalidTarget);
+            if (Directory.Exists(invalidTarget) || Directory.GetDirectories(root, ".ps2-input-*").Length != 0)
+                throw new Exception("Failed exports left output behind.");
+            Console.WriteLine("PASS boot export bytes, manifest, no overwrite and failure cleanup");
+        }
+        finally
+        {
+            File.Delete(Path.Combine(target, "boot.elf"));
+            File.Delete(Path.Combine(target, "input.json"));
+            if (Directory.Exists(target)) Directory.Delete(target);
+            File.Delete(iso);
+            Directory.Delete(root);
+        }
+    }
+
+    static void ExpectExportFailure(string iso, string target)
+    {
+        try { DiscInspector.ExportBootElf(iso, target); }
+        catch (InvalidDataException) { return; }
+        catch (IOException) { return; }
+        throw new Exception("Export accepted input or output that should have been rejected.");
     }
 }

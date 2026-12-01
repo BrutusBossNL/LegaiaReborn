@@ -39,3 +39,7 @@ unverified. PS2 translation, boot and gameplay acceptance are pending.
   original arithmetic fixture. The native EXE checked wraparound, sign
   extension, zero-register semantics and immediate OR. This test covers only
   its fixed instructions and expected registers.
+- The CLI exported the local `SLUS_204.14;1` boot ELF. The 3,835,080-byte
+  file matched the SHA-256 in its manifest when checked separately with
+  PowerShell. Synthetic tests checked the output bytes, manifest, no-overwrite
+  behavior and rejection of an invalid ELF without output.

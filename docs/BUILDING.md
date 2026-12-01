@@ -44,3 +44,10 @@ Provider builds are future work. Before integrating PS2Recomp, select a reviewed
 immutable revision, record all component licenses and establish synthetic C++20
 toolchain checks with CMake/MSVC. Launcher build success does not prove that the
 recompiler or game runtime builds. See RESEARCH.md for upstream requirements.
+
+The generic `LegaiaInspect.exe --export-boot <iso> <new-directory>` command stages
+a validated PS2 ELF and `input.json` together before moving them into place.
+The parent directory must exist and must not traverse directory links. An
+existing destination is rejected. The JSON manifest records the ISO and ELF
+sizes and SHA-256 hashes, the original boot filename, and the ELF entry point.
+There is no need to extract the rest of the disc for this step.

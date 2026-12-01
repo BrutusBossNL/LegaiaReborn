@@ -42,6 +42,16 @@ is imported, and its own compatibility claims do not validate this project.
 
 ## Decision
 
+[ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) is another
+experimental option. It has a Windows disc-to-C++ workflow under MIT and uses
+a runtime for PS2 hardware. Its published test list did not include Legaia 2.
+This project has not integrated or validated that provider.
+
+[Legaia2-Decomp](https://github.com/WeAreTommyBruh/Legaia2-Decomp) documents
+reverse engineering for PAL `SLES-50891` and aims for a matching PS2 executable.
+The observed local disc boots `SLUS_204.14`; do not assume PAL addresses match.
+The decompilation is a research reference and is not included in this repository.
+
 Keep the launcher in C# and investigate PS2Recomp's C++ pipeline next. Rewriting
 the entire game engine from scratch is a separate, substantially larger approach.
 Do not promise automatic full-game conversion. First establish the local game's

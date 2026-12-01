@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -71,17 +72,72 @@ namespace LegaiaReborn
         }
         public static DiscReport Inspect(string path)
         {
+            byte[] bootElf;
+            return ReadImage(path, out bootElf);
+        }
+
+        static DiscReport ReadImage(string path, out byte[] bootElf)
+        {
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                DiscReport report = InspectStream(input);
+                DiscReport report = InspectStream(input, out bootElf);
                 input.Position = 0;
                 using (var sha = SHA256.Create())
                     report.ImageSha256 = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
                 return report;
             }
         }
+
+        public static DiscReport ExportBootElf(string path, string destination)
+        {
+            var outputDirectory = new DirectoryInfo(destination);
+            var parent = outputDirectory.Parent;
+            if (parent == null || !parent.Exists)
+                throw new IOException("Choose a new output directory inside an existing directory.");
+            string target = outputDirectory.FullName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            for (var directory = parent; directory != null; directory = directory.Parent)
+                if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Output may not pass through a directory link.");
+            if (Directory.Exists(target) || File.Exists(target))
+                throw new IOException("Output already exists. Choose a new directory.");
+
+            byte[] bootElf;
+            DiscReport report = ReadImage(path, out bootElf);
+            string staging = Path.Combine(parent.FullName, ".ps2-input-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(staging);
+            try
+            {
+                string elfPath = Path.Combine(staging, "boot.elf");
+                using (var output = new FileStream(elfPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    output.Write(bootElf, 0, bootElf.Length);
+                string manifest = string.Format(CultureInfo.InvariantCulture,
+                    "{{\n  \"schemaVersion\": 1,\n  \"imageBytes\": {0},\n  \"imageSha256\": \"{1}\",\n" +
+                    "  \"bootFile\": \"{2}\",\n  \"elfFile\": \"boot.elf\",\n  \"elfBytes\": {3},\n" +
+                    "  \"elfSha256\": \"{4}\",\n  \"entryPoint\": {5}\n}}\n",
+                    report.ImageBytes, report.ImageSha256, report.BootFile, bootElf.Length, report.ElfSha256, report.EntryPoint);
+                File.WriteAllText(Path.Combine(staging, "input.json"), manifest, new UTF8Encoding(false));
+                Directory.Move(staging, target);
+            }
+            finally
+            {
+                if (Directory.Exists(staging))
+                {
+                    File.Delete(Path.Combine(staging, "boot.elf"));
+                    File.Delete(Path.Combine(staging, "input.json"));
+                    Directory.Delete(staging);
+                }
+            }
+            return report;
+        }
+
         // Public for synthetic fixtures; does not execute or extract any game data.
         public static DiscReport InspectStream(Stream input)
+        {
+            byte[] bootElf;
+            return InspectStream(input, out bootElf);
+        }
+
+        static DiscReport InspectStream(Stream input, out byte[] elf)
         {
             byte[] pvd = null;
             for (int i = 16; i < 80; i++)
@@ -121,7 +177,7 @@ namespace LegaiaReborn
             Record executable;
             if (!files.TryGetValue(filename, out executable) || (executable.Flags & 2) != 0 || executable.Size > 64 * 1024 * 1024)
                 throw new InvalidDataException("Missing or oversized boot ELF.");
-            byte[] elf = Read(input, (long)executable.Lba * Sector, (int)executable.Size);
+            elf = Read(input, (long)executable.Lba * Sector, (int)executable.Size);
             if (elf.Length < 52 || elf[0] != 0x7f || elf[1] != 'E' || elf[2] != 'L' || elf[3] != 'F' ||
                 elf[4] != 1 || elf[5] != 1 || elf[6] != 1 || U16(elf, 16) != 2 || U16(elf, 18) != 8 || U32(elf, 20) != 1 || U16(elf, 40) != 52)
                 throw new InvalidDataException("Expected a little-endian ELF32 MIPS executable.");
