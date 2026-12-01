@@ -55,3 +55,18 @@ There is no need to extract the rest of the disc for this step.
 The launcher's **Build** screen exposes the same export with **Prepare build
 input**. It creates a fresh directory under the local data folder displayed
 in **Settings**. The build area displays the result and output location.
+
+## Test the upstream EE translator
+
+Use the `ps2-native-recomp` subdirectory of the verified Windows source archive
+in [RESEARCH.md](RESEARCH.md) and an x64 LLVM-MinGW installation.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-ee-provider.ps1 -ProviderSource 'C:\path\to\ps2-native-recomp' -LlvmMingw 'C:\path\to\llvm-mingw'
+```
+
+The script compiles the provider's `eerecomp.exe`, makes a three-instruction
+homebrew ELF, translates it to C++, then builds and runs a Windows test EXE.
+Each run keeps its files in a new directory under `build/ee-provider/`.
+The harness supplies the minimal callbacks for this test. It does not include
+the full PS2 runtime. No ISO is needed.

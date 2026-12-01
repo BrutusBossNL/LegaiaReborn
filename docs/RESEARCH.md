@@ -1,16 +1,16 @@
 # PS2 native recompilation research
 
-Reviewed 2026-12-01 from upstream documentation. These are candidate technologies;
-none is vendored, pinned, compiled or validated with Legaia 2 in this milestone.
+Reviewed 2026-12-01. The providers are external. The local Windows translation
+test below uses a known release archive and an original ELF.
 The upstream PS2Recomp `main` reference observed through GitHub during this review
 was `ccc1655f4fe015b1615eb1a5d63e15acf6d69561`. This is an investigation reference,
 not an approved provider pin or a claim that the source was built.
 
-## PS2Recomp: leading candidate
+## PS2Recomp: alternative
 
 [PS2Recomp upstream](https://github.com/ran-j/PS2Recomp) is an experimental static
 translation project, with separate analysis, C++ emission, runtime and IOP modules.
-It is the closest architectural fit for a locally generated native Windows port.
+It is a candidate for a locally generated native Windows port.
 Its source is GPL-3.0; preserve that license and review dependency terms before
 integrating a combined runtime. The MIT launcher does not relicense upstream code.
 
@@ -40,20 +40,26 @@ uses BSD-style redistribution conditions; dependencies need separate review.
 It is a potential HLE reference, not a ready-made static Legaia engine. No code
 is imported, and its own compatibility claims do not validate this project.
 
-## Decision
+## ps2-native-recomp and Mystics
 
 [ps2-native-recomp](https://github.com/exoteric33/ps2-native-recomp) is another
 experimental option. It has a Windows disc-to-C++ workflow under MIT and uses
-a runtime for PS2 hardware. Its published test list did not include Legaia 2.
-This project has not integrated or validated that provider.
+a runtime for PS2 hardware.
+[Mystics v0.1.2](https://github.com/WeAreTommyBruh/Mystics/releases/tag/v0.1.2)
+uses this provider for Legaia 2: Duel Saga USA (`SLUS-20414`). Its author marks
+the release as experimental and reports Windows executable testing under Wine.
+The author's guide covers the external build. No game build was performed here.
+
+The local provider test builds the general `eerecomp` CLI directly from the
+unmodified sources in `Mystics-v0.1.2-source-windows.zip` (SHA-256
+`2f6355b955d6b363d5a6d37de79550809a8f455a1c95003db5b0922b6862dc19`).
+The provider's MIT license remains in its source tree. No provider source or
+generated output is included in LegaiaReborn. See [build instructions](BUILDING.md).
 
 [Legaia2-Decomp](https://github.com/WeAreTommyBruh/Legaia2-Decomp) documents
 reverse engineering for PAL `SLES-50891` and aims for a matching PS2 executable.
 The observed local disc boots `SLUS_204.14`; do not assume PAL addresses match.
 The decompilation is a research reference and is not included in this repository.
 
-Keep the launcher in C# and investigate PS2Recomp's C++ pipeline next. Rewriting
-the entire game engine from scratch is a separate, substantially larger approach.
-Do not promise automatic full-game conversion. First establish the local game's
-identity, symbol availability, function boundaries and runtime service needs;
-then measure translation and cold-boot progress without claiming playability.
+The Windows translation tests use `eerecomp` as it covers the ELF-to-C++ step.
+The launcher has no runtime integration with either provider.

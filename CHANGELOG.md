@@ -4,6 +4,8 @@
 
 ### New
 
+- Windows validation script for the external `eerecomp` translator using an
+  original ELF and a native check of its translated return and delay slot.
 - Windows launcher with a branded sidebar, Play, Build, Saves and Settings.
 - Local trial save and load, persisted ISO and controller settings, and
   asynchronous boot ELF preparation from the Build screen.

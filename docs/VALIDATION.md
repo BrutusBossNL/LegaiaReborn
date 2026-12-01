@@ -47,3 +47,9 @@ directly. PS2 translation, boot and gameplay acceptance are pending.
   a saved position back into Play. The Play screen was inspected at its default
   size. Interactive keyboard focus, physical controllers and other DPI settings
   remain unverified.
+- Windows x64 LLVM-MinGW Clang 23.1.5 built the upstream `eerecomp` sources
+  from Mystics v0.1.2. The translator emitted native C++ for all three
+  instructions of an original ELF. The linked test confirmed register
+  `v0 = 43`, the expected return address, and three instructions charged.
+  The provider compiled with three upstream initializer warnings. The
+  test verifies one return with a delay slot, without the full PS2 runtime.
