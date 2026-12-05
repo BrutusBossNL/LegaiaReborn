@@ -38,6 +38,7 @@ namespace LegaiaReborn
         readonly TrialPanel trial = new TrialPanel { Dock = DockStyle.Fill, Visible = false };
         readonly GamepadInput gamepad = new GamepadInput(AppDomain.CurrentDomain.BaseDirectory);
         readonly Timer padTimer = new Timer { Interval = 20 };
+        readonly Icon windowIcon;
         readonly Label trialStatus = Caption("", Muted);
         readonly Label saveStatus = Caption("", Muted);
         readonly Label settingsStatus = Caption("", Muted);
@@ -63,7 +64,10 @@ namespace LegaiaReborn
             BackColor = Canvas;
             ForeColor = TextColor;
             Font = new Font("Segoe UI", 10F);
-            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            using (var stream = typeof(Launcher).Assembly.GetManifestResourceStream("LegaiaReborn.icon.ico"))
+                windowIcon = new Icon(stream);
+            ShowIcon = true;
+            Icon = windowIcon;
 
             var shell = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 1, ColumnCount = 2 };
             shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 202));
@@ -340,6 +344,7 @@ namespace LegaiaReborn
         {
             if (disposing) { padTimer.Dispose(); gamepad.Dispose(); }
             base.Dispose(disposing);
+            if (disposing && windowIcon != null) windowIcon.Dispose();
         }
     }
 }

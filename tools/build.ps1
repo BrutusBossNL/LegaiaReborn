@@ -11,22 +11,15 @@ if (Test-Path -LiteralPath $launcher) {
     catch [IO.IOException] { throw 'Close LegaiaReborn before updating the launcher, then run this build again.' }
 }
 New-Item -ItemType Directory -Force -Path $out, $diagnostics | Out-Null
-Add-Type -AssemblyName System.Drawing
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class IconHandle { [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h); }'
-$original = [System.Drawing.Image]::FromFile((Join-Path $root 'assets\branding\icon.png'))
-$bitmap = New-Object System.Drawing.Bitmap($original, 256, 256)
-$handle = $bitmap.GetHicon()
-try {
-    $icon = [System.Drawing.Icon]::FromHandle($handle)
-    $file = [System.IO.File]::Create((Join-Path $diagnostics 'LegaiaReborn.ico'))
-    try { $icon.Save($file) } finally { $file.Dispose(); $icon.Dispose() }
-} finally { [IconHandle]::DestroyIcon($handle) | Out-Null; $bitmap.Dispose(); $original.Dispose() }
+Add-Type -Path (Join-Path $PSScriptRoot 'LauncherIcon.cs') -ReferencedAssemblies System.Drawing
+$icon = Join-Path $diagnostics 'LegaiaReborn.ico'
+[LauncherIcon]::Write((Join-Path $root 'assets\branding\icon.png'), $icon)
 $core = Join-Path $root 'src\Core\DiscInspector.cs'
 $trial = Join-Path $root 'src\Core\RuntimeTrial.cs'
 $gamepad = Join-Path $root 'src\Launcher\GamepadInput.cs'
 $candidate = Join-Path $diagnostics 'LegaiaReborn.next.exe'
 try {
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$diagnostics\LegaiaReborn.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs') (Join-Path $root 'src\Launcher\LauncherStore.cs')
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$icon,LegaiaReborn.icon.ico" "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs') (Join-Path $root 'src\Launcher\LauncherStore.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed.' }
     & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$diagnostics\LegaiaInspect.exe" $core (Join-Path $root 'tools\Inspect.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Inspector compilation failed.' }

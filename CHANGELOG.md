@@ -23,6 +23,8 @@
 
 ### Patches (fixes)
 
+- Embed a Windows icon in multiple sizes and load the same resource for the
+  launcher window.
 - Rebuild the controller-enabled launcher at one fixed path and keep
   diagnostic executables and dependency caches under the ignored local folder.
 - None; initial foundation.

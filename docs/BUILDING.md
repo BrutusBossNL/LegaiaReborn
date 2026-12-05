@@ -3,7 +3,8 @@
 Initial target: Windows x64, .NET Framework 4.8, Windows PowerShell 5.1.
 `tools/build.ps1` uses the in-box Framework64 C# compiler, a fixed list of
 project-owned source files and the supplied branding PNGs. It converts the icon
-to a local build resource and embeds the logo. SDL dependencies are provisioned
+to a multi-size Windows icon and embeds it for both the executable and window.
+It also embeds the logo. SDL dependencies are provisioned
 from pinned downloads and reused from a local cache.
 
 ```powershell
@@ -55,6 +56,18 @@ There is no need to extract the rest of the disc for this step.
 The launcher's **Build** screen exposes the same export with **Prepare build
 input**. It creates a fresh directory under the local data folder displayed
 in **Settings**. The build area displays the result and output location.
+
+## Separate Mystics playtest
+
+[Mystics v0.1.2](https://github.com/WeAreTommyBruh/Mystics/releases/tag/v0.1.2)
+provides a separate Windows build from an owned USA `SLUS-20414` disc image.
+Extract its Windows source package, place the ISO in its `disc` folder, and
+run the provided `build-windows.bat`. The batch file can install build tools
+with WinGet. Upon successful completion, open the resulting `Legaia2.exe`
+in the Mystics directory. Translation output is logged in
+`analysis/port-latest.log` when the build reaches that stage. Mystics is
+experimental and its author reports Windows executable testing under Wine.
+Keep its ISO and build artifacts local.
 
 ## Test the upstream EE translator
 
