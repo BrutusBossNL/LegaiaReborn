@@ -1,8 +1,7 @@
-param([ValidatePattern('^launcher(?:-[a-zA-Z0-9]+)?$')][string]$BuildFolder = 'launcher')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$cache = Join-Path $root 'build\controller-sdk'
-$out = Join-Path (Join-Path $root 'build') $BuildFolder
+$cache = Join-Path $root 'local\cache\controller-sdk'
+$out = Join-Path $root 'build\launcher'
 New-Item -ItemType Directory -Force -Path $cache, $out | Out-Null
 
 function Get-VerifiedFile($Url, $Name, $Sha256) {

@@ -28,7 +28,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 In **Play**, select **Play runtime trial**. Move with the arrow keys or WASD, collect
 three gold cells and enter the green gate. Press **R** to restart. The trial uses
 its own map and does not require an ISO.
-For controller input build with `-WithControllers`. SDL supports D-pad and
+The build updates the same launcher path every time and includes controller
+support. Close the launcher before rebuilding. SDL supports D-pad and
 left-stick movement plus Start to restart. See [controller setup and custom
 mappings](docs/CONTROLLERS.md).
 
@@ -44,14 +45,14 @@ Hashing reads the entire disc and may take several minutes.
 For developer diagnostics:
 
 ```powershell
-.\build\launcher\LegaiaInspect.exe 'X:\YourGames\YourDump.iso'
+.\local\diagnostics\launcher\LegaiaInspect.exe 'X:\YourGames\YourDump.iso'
 ```
 
 To prepare a boot ELF for local tooling:
 
 ```powershell
 New-Item -ItemType Directory -Force local
-.\build\launcher\LegaiaInspect.exe --export-boot 'X:\YourGames\YourDump.iso' 'local\ps2-boot'
+.\local\diagnostics\launcher\LegaiaInspect.exe --export-boot 'X:\YourGames\YourDump.iso' 'local\ps2-boot'
 ```
 
 The export writes `boot.elf` and an SHA-256 manifest to a new directory.

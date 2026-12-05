@@ -1,8 +1,8 @@
 param([switch]$EmitOnly, [string]$LlvmMingw)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$generated = Join-Path $root 'generated\recomp-smoke'
-$out = Join-Path $root 'build\recomp-smoke'
+$out = Join-Path $root 'local\diagnostics\recomp-smoke'
+$generated = Join-Path $out 'cpp'
 New-Item -ItemType Directory -Force -Path $generated, $out | Out-Null
 
 # Project-owned R5900 fixture. No external binaries are read.

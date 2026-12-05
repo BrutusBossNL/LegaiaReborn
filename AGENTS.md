@@ -35,6 +35,9 @@ Read README.md, docs/ROADMAP.md and docs/RESEARCH.md before engine work.
   and show indeterminate progress when no measured total is available.
 - Keep application name, taskbar icon, supplied PNG branding and packaging aligned.
   Players start the EXE, without a command-shell launcher.
+- Keep one working Windows launcher at `build/launcher/LegaiaReborn.exe`.
+  Rebuild it in place after launcher changes. Put caches and diagnostic outputs
+  under `local/`. If the launcher is open, close it before rebuilding.
 - Parse untrusted images with bounded reads, sizes and counts; reject unsupported
   layouts, traversal and invalid ELF metadata. Never execute an imported ELF.
 - Future extraction must reject links, traversal, cycles and case collisions.

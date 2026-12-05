@@ -70,7 +70,7 @@ static class DiscInspectorTests
             Console.WriteLine("13 synthetic disc checks passed.");
             CheckBootExport();
             RuntimeTrialTests.Run();
-            GamepadTests.Run(Array.IndexOf(args, "--controllers") >= 0);
+            GamepadTests.Run(args.Length == 0 ? null : args[0]);
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

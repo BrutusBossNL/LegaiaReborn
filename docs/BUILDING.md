@@ -3,26 +3,26 @@
 Initial target: Windows x64, .NET Framework 4.8, Windows PowerShell 5.1.
 `tools/build.ps1` uses the in-box Framework64 C# compiler, a fixed list of
 project-owned source files and the supplied branding PNGs. It converts the icon
-to a local build resource and embeds the logo. There are no package downloads.
+to a local build resource and embeds the logo. SDL dependencies are provisioned
+from pinned downloads and reused from a local cache.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 .\build\launcher\LegaiaReborn.exe
 ```
 
-Outputs are ignored under `build/launcher/`. `LegaiaInspect.exe` is a developer
-console diagnostic and `LegaiaTests.exe` runs synthetic fixtures; neither is a
-game executable. All three are compiled for x64. `LegaiaReborn.exe` is a GUI app
+The one active build is `build/launcher/LegaiaReborn.exe`. Each build replaces
+that executable after the requested checks pass. Close it before rebuilding.
+The developer CLI `LegaiaInspect.exe` and test runner `LegaiaTests.exe` go under
+`local/diagnostics/launcher/`. All three are compiled for x64. `LegaiaReborn.exe` is a GUI app
 with disc inspection and the original runtime trial. Tests cover synthetic disc
 inputs and a full trial route without a game image. Do not add a personal ISO
 path to build scripts.
 
-Add `-WithControllers` to install the pinned Windows x64 SDL runtime, mapping
-database, and license files next to the executable. The build downloads and
-checks each dependency by SHA-256. A build without that option works offline.
-With `-Test -WithControllers`, tests also initialize the actual SDL library and
-load the pinned database. Use `-BuildFolder launcher-controller` for a separate
-build when the default EXE is in use.
+The build installs the pinned Windows x64 SDL runtime, mapping database and
+license files next to the executable. It verifies dependencies by SHA-256 in
+`local/cache/controller-sdk/`. Subsequent builds work offline with a valid cache.
+`-Test` also initializes the SDL library and loads the pinned database.
 
 From an x64 Visual Studio Developer PowerShell, run:
 
@@ -31,7 +31,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-recomp-smoke.ps1
 ```
 
 The script emits C++ from six original R5900 instructions, builds
-`build/recomp-smoke/LegaiaRecompSmoke.exe`, and checks the result by running it.
+`local/diagnostics/recomp-smoke/LegaiaRecompSmoke.exe`, and checks the result by running it.
 You can pass `-LlvmMingw` with the root of an existing x64 LLVM-MinGW toolchain
 or use `-EmitOnly` to inspect the generated C++. This fixture covers three
 integer opcodes. ELF loading, control flow and hardware services are outside
@@ -67,6 +67,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/test-ee-provider.ps1 -
 
 The script compiles the provider's `eerecomp.exe`, makes a three-instruction
 homebrew ELF, translates it to C++, then builds and runs a Windows test EXE.
-Each run keeps its files in a new directory under `build/ee-provider/`.
+Runs reuse `local/diagnostics/ee-provider/`.
 The harness supplies the minimal callbacks for this test. It does not include
 the full PS2 runtime. No ISO is needed.

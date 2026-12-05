@@ -3,7 +3,7 @@
 Build the launcher with controller support:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test -WithControllers
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 ```
 
 In **Play runtime trial**, use the D-pad or left stick to move and the mapped

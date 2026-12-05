@@ -8,7 +8,7 @@ $clang = Join-Path (Resolve-Path -LiteralPath $LlvmMingw).Path 'bin\x86_64-w64-m
 if (-not (Test-Path -LiteralPath $clang -PathType Leaf)) { throw 'An x64 LLVM-MinGW compiler is required.' }
 
 $repo = Split-Path $PSScriptRoot -Parent
-$run = Join-Path $repo ('build\ee-provider\' + [Guid]::NewGuid().ToString('N'))
+$run = Join-Path $repo 'local\diagnostics\ee-provider'
 $generated = Join-Path $run 'cpp'
 New-Item -ItemType Directory -Force -Path $generated | Out-Null
 $exe = Join-Path $run 'eerecomp.exe'
@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Building eerecomp failed.' }
 # An original ELF32/MIPS executable with one executable segment.
 # ADDIU v0,zero,42; JR ra; ADDIU v0,v0,1 (branch delay slot).
 $elf = Join-Path $run 'homebrew.elf'
-$stream = [IO.File]::Open($elf, [IO.FileMode]::CreateNew)
+$stream = [IO.File]::Open($elf, [IO.FileMode]::Create)
 $writer = [IO.BinaryWriter]::new($stream)
 try {
     $writer.Write([byte[]]@(0x7f, 0x45, 0x4c, 0x46, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0))
@@ -34,12 +34,17 @@ try {
     foreach ($word in @(0x2402002a, 0x03e00008, 0x24420001)) { $writer.Write([uint32]$word) }
 } finally { $writer.Dispose() }
 
+$generatedSources = 'table.cpp', 'unit_0000.cpp' | ForEach-Object { Join-Path $generated $_ }
+foreach ($source in $generatedSources) {
+    if (Test-Path -LiteralPath $source) { Remove-Item -LiteralPath $source }
+}
 $translation = & $exe $elf --out $generated --stats
 if ($LASTEXITCODE -ne 0) { throw 'Translating the original ELF failed.' }
 $translation | Write-Host
 if (($translation -join "`n") -notmatch 'code 3 instructions') { throw 'Expected three instructions, including the delay slot.' }
-$units = @(Get-ChildItem -LiteralPath $generated -Filter '*.cpp' -File)
-if ($units.Count -eq 0) { throw 'The provider generated no C++ source.' }
+foreach ($source in $generatedSources) {
+    if (-not (Test-Path -LiteralPath $source)) { throw "Missing generated source: $source" }
+}
 $harness = Join-Path $run 'check.cpp'
 @'
 #include "ps2/generated.hpp"
@@ -72,7 +77,6 @@ int main() {
 }
 '@ | Set-Content -LiteralPath $harness -Encoding Ascii
 $native = Join-Path $run 'check.exe'
-$generatedSources = $units | ForEach-Object { $_.FullName }
 & $clang -std=c++20 -O2 -static "-I$headers" "-I$generated" $harness @generatedSources -o $native
 if ($LASTEXITCODE -ne 0) { throw 'Generated C++ did not compile and link.' }
 & $native

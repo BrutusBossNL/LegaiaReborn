@@ -12,7 +12,7 @@ jobs:
         run: ./tools/check-content.ps1 -Tracked
       - name: Compile launcher and test disc parsing and trial rules
         shell: powershell
-        run: ./tools/build.ps1 -Test -WithControllers
+        run: ./tools/build.ps1 -Test
       - name: Compile and run original native recompilation fixture
         shell: powershell
         run: |

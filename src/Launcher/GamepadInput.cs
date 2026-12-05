@@ -25,7 +25,7 @@ namespace LegaiaReborn
         public int CommunityMappings { get; private set; }
         public bool Ready { get { return ready; } }
 
-        public GamepadInput(string folder)
+        public GamepadInput(string folder, bool useLocalMappings = true)
         {
             const uint UseDllFolderAndSystem32 = 0x900;
             string path = Path.Combine(folder, Library);
@@ -40,7 +40,7 @@ namespace LegaiaReborn
                 Status = ready ? "Connect a mapped controller." : "SDL3 controller initialization failed.";
                 if (!ready) return;
                 CommunityMappings = LoadMappings(Path.Combine(folder, "gamecontrollerdb.txt"));
-                LoadMappings(Path.Combine(folder, "gamecontrollerdb.local.txt"));
+                if (useLocalMappings) LoadMappings(Path.Combine(folder, "gamecontrollerdb.local.txt"));
             }
             catch (EntryPointNotFoundException)
             {
