@@ -33,6 +33,6 @@ jobs:
           name: LegaiaReborn-Experimental
           retention-days: 14
           path: |
-            local/packages/LegaiaRebornSetup.exe
+            local/packages/LegaiaReborn-Installer.exe
             local/packages/LegaiaReborn-windows-x64.zip
           if-no-files-found: error

@@ -29,7 +29,7 @@ namespace LegaiaReborn
                 {
                     if (!LauncherStore.IsManaged) throw new InvalidOperationException("This mode requires RecompLauncher.");
                     store.ReadSettings();
-                    using (var game = MysticsLaunch.Start(Path.Combine(store.Root, "Mystics"), store.TextureIndex, store.Profile))
+                    using (var game = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile))
                     {
                         game.WaitForExit();
                         return game.ExitCode;
@@ -68,12 +68,17 @@ namespace LegaiaReborn
         readonly ComboBox channel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
         readonly TextBox iso = Box(false);
         readonly TextBox builder = Box(false);
+        readonly TextBox destination = Box(false);
+        readonly ListBox buildLibrary = new ListBox { Dock = DockStyle.Fill, BackColor = Surface,
+            ForeColor = TextColor, HorizontalScrollbar = true, IntegralHeight = false, AccessibleName = "Installed builds" };
+        readonly Label libraryStatus = Caption("", Muted);
         readonly TextBox report = Box(true);
         readonly Label buildStatus = Caption("Mystics builds from the ISO in its disc folder.", Gold);
         readonly Timer logTimer = new Timer { Interval = 125 };
         readonly ConcurrentQueue<string> pendingLog = new ConcurrentQueue<string>();
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Visible = false, Style = ProgressBarStyle.Marquee };
         Button inspect, export, browse, playGame, startBuild, chooseBuilder, checkUpdates, openPackage, fullHd, originalGraphics, chooseTexture;
+        Button chooseDestination, addBuild, activateBuild, removeBuild;
         string packageUrl;
         bool busy;
         string currentPage;
@@ -121,11 +126,15 @@ namespace LegaiaReborn
                     @"..\..\local\providers\mystics-v0.1.2\source\Mystics-windows"));
                 if (File.Exists(Path.Combine(stagedBuilder, BuildMonitor.ScriptName))) builder.Text = stagedBuilder;
             }
+            if (!LauncherStore.IsManaged && !store.HasBuildLibrary && IsPlayable(builder.Text))
+                store.AddInstallation(builder.Text);
+            if (!LauncherStore.IsManaged) pages.Add("Builds", BuildsPage());
             pages.Add("Settings", SettingsPage());
             pages.Add("Mods", ModsPage());
             pages.Add("Updates", UpdatesPage());
-            foreach (string name in new[] { "Play", "Build", "Saves", "Mods", "Updates", "Settings" })
+            foreach (string name in new[] { "Play", "Build", "Builds", "Saves", "Mods", "Updates", "Settings" })
             {
+                if (!pages.ContainsKey(name)) continue;
                 string destination = name;
                 var button = ActionButton(name, delegate { Navigate(destination); });
                 button.AutoSize = false;
@@ -200,14 +209,16 @@ namespace LegaiaReborn
             playGame = ActionButton("Play Legaia 2", PlayGame);
             playGame.BackColor = Gold;
             playGame.ForeColor = Canvas;
-            page.Controls.Add(Actions(playGame, ActionButton("Go to Build", delegate { Navigate("Build"); })), 0, 2);
+            var chooseBuild = LauncherStore.IsManaged ? ActionButton("Go to Build", delegate { Navigate("Build"); }) :
+                ActionButton("Manage builds", delegate { Navigate("Builds"); });
+            page.Controls.Add(Actions(playGame, chooseBuild), 0, 2);
             page.Controls.Add(playStatus, 0, 3);
             return page;
         }
 
         Control BuildPage()
         {
-            var page = Page("Build", "Inspect your PS2 disc or run the local Mystics build.", 31, 31, 51, 30, 31, 51, 36, 0, 20);
+            var page = Page("Build", "Build from Mystics source and install into a folder of your choice.", 26, 29, 48, 26, 29, 26, 29, 48, 40, 0, 20);
             page.Controls.Add(Caption("Disc image (.iso)", TextColor), 0, 2);
             iso.AccessibleName = "Disc image path";
             page.Controls.Add(iso, 0, 3);
@@ -219,27 +230,52 @@ namespace LegaiaReborn
             builder.ReadOnly = true;
             builder.AccessibleName = "Mystics source folder";
             page.Controls.Add(builder, 0, 6);
-            chooseBuilder = ActionButton("Choose Mystics folder", ChooseBuilder);
-            startBuild = ActionButton("Start Mystics build", StartBuild);
+            page.Controls.Add(Caption("Build installation folder", TextColor), 0, 7);
+            destination.ReadOnly = true;
+            destination.AccessibleName = "Build installation folder";
+            page.Controls.Add(destination, 0, 8);
+            chooseBuilder = ActionButton("Choose source", ChooseBuilder);
+            chooseDestination = ActionButton("Install location", ChooseDestination);
+            startBuild = ActionButton("Build and install", StartBuild);
             startBuild.BackColor = Gold;
             startBuild.ForeColor = Canvas;
-            page.Controls.Add(Actions(chooseBuilder, startBuild), 0, 7);
-            page.Controls.Add(buildStatus, 0, 8);
+            page.Controls.Add(Actions(chooseBuilder, chooseDestination, startBuild), 0, 9);
+            page.Controls.Add(buildStatus, 0, 10);
             report.Text = "The build can install Windows build tools through WinGet. Build output appears here.";
             report.AccessibleName = "Build log";
             if (LauncherStore.IsManaged)
             {
-                chooseBuilder.Enabled = startBuild.Enabled = false;
+                chooseBuilder.Enabled = chooseDestination.Enabled = startBuild.Enabled = false;
                 buildStatus.Text = "Managed Play uses a prepared build in the RecompLauncher data folder.";
             }
-            page.Controls.Add(report, 0, 9);
-            page.Controls.Add(progress, 0, 10);
+            page.Controls.Add(report, 0, 11);
+            page.Controls.Add(progress, 0, 12);
+            return page;
+        }
+
+        Control BuildsPage()
+        {
+            var page = Page("Builds", "Set the build that opens when you press Play.", 52, 0, 64);
+            addBuild = ActionButton("Add existing", AddExistingBuild);
+            activateBuild = ActionButton("Set active", ActivateBuild);
+            removeBuild = ActionButton("Remove from list", RemoveBuild);
+            var create = ActionButton("New build", delegate { Navigate("Build"); });
+            page.Controls.Add(Actions(addBuild, activateBuild, removeBuild, create), 0, 2);
+            buildLibrary.FormattingEnabled = true;
+            buildLibrary.Format += delegate(object sender, ListControlConvertEventArgs e)
+            {
+                string path = (string)e.ListItem;
+                e.Value = (path == store.ActiveInstallation ? "Active  |  " : "") + path;
+            };
+            buildLibrary.SelectedIndexChanged += delegate { RefreshBuildActions(); };
+            page.Controls.Add(buildLibrary, 0, 3);
+            page.Controls.Add(libraryStatus, 0, 4);
             return page;
         }
 
         Control SavesPage()
         {
-            var page = Page("Saves", "Manage the memory card created by Mystics.", 58, 60, 0);
+            var page = Page("Saves", "Open the memory card folder for the active build.", 58, 60, 0);
             var open = ActionButton("Open saves folder", delegate
             {
                 string path = GamePath(@"userdata\saves");
@@ -323,6 +359,7 @@ namespace LegaiaReborn
                 saveStatus.Text = save != null && File.Exists(save) ? save : "No local Mystics memory card found.";
             }
             if (page == "Mods") RefreshMods();
+            if (page == "Builds") RefreshBuildLibrary(store.ActiveInstallation);
             if (page == "Play") RefreshPlay();
         }
 
@@ -361,7 +398,9 @@ namespace LegaiaReborn
             busy = value;
             inspect.Enabled = export.Enabled = browse.Enabled = iso.Enabled = !value;
             startBuild.Enabled = chooseBuilder.Enabled = !value && !LauncherStore.IsManaged;
+            chooseDestination.Enabled = !value && !LauncherStore.IsManaged;
             progress.Visible = value;
+            if (!LauncherStore.IsManaged) RefreshBuildActions();
             RefreshPlay();
         }
 
@@ -388,6 +427,108 @@ namespace LegaiaReborn
             }
         }
 
+        void ChooseDestination()
+        {
+            using (var dialog = new FolderBrowserDialog
+            {
+                Description = "Choose or create an empty folder for the compiled Legaia 2 build.",
+                SelectedPath = destination.Text,
+                ShowNewFolderButton = true
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    destination.Text = BuildInstallation.ValidateDestination(dialog.SelectedPath);
+                    buildStatus.Text = "Ready to build and install into the selected folder.";
+                }
+                catch (Exception error) { buildStatus.Text = error.Message; }
+            }
+        }
+
+        void RefreshBuildLibrary(string selected)
+        {
+            buildLibrary.BeginUpdate();
+            try
+            {
+                buildLibrary.Items.Clear();
+                foreach (string item in store.Installations) buildLibrary.Items.Add(item);
+                buildLibrary.SelectedIndex = store.FindInstallation(selected);
+            }
+            finally { buildLibrary.EndUpdate(); }
+            RefreshBuildActions();
+        }
+
+        void RefreshBuildActions()
+        {
+            string selected = buildLibrary.SelectedItem as string;
+            bool ready = IsPlayable(selected);
+            addBuild.Enabled = !busy;
+            activateBuild.Enabled = !busy && ready && selected != store.ActiveInstallation;
+            removeBuild.Enabled = !busy && selected != null;
+            libraryStatus.Text = store.ActiveInstallation.Length == 0 ? "No active build." :
+                "Active build: " + store.ActiveInstallation;
+            if (selected != null && !ready) libraryStatus.Text += "\nSelected build is unavailable.";
+        }
+
+        void AddExistingBuild()
+        {
+            using (var dialog = new FolderBrowserDialog
+            {
+                Description = "Choose a completed local build containing Legaia2.exe.",
+                ShowNewFolderButton = false
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!IsPlayable(dialog.SelectedPath)) { libraryStatus.Text = "Legaia2.exe was not found in that folder."; return; }
+                SaveBuildLibrary(delegate { return store.AddInstallation(dialog.SelectedPath); });
+            }
+        }
+
+        void ActivateBuild()
+        {
+            string selected = buildLibrary.SelectedItem as string;
+            if (!IsPlayable(selected)) { RefreshBuildActions(); return; }
+            SaveBuildLibrary(delegate { return store.ActiveInstallation = selected; });
+        }
+
+        void RemoveBuild()
+        {
+            string selected = buildLibrary.SelectedItem as string;
+            if (selected == null) return;
+            SaveBuildLibrary(delegate
+            {
+                store.Installations.Remove(selected);
+                if (store.ActiveInstallation == selected)
+                    store.ActiveInstallation = store.Installations.Find(IsPlayable) ?? "";
+                return store.ActiveInstallation;
+            });
+        }
+
+        bool SaveBuildLibrary(Func<string> change)
+        {
+            string active = store.ActiveInstallation;
+            var previous = store.Installations.ToArray();
+            string selected;
+            try
+            {
+                selected = change();
+                PersistSettings();
+            }
+            catch (Exception error)
+            {
+                store.ActiveInstallation = active;
+                store.Installations.Clear();
+                store.Installations.AddRange(previous);
+                RefreshBuildLibrary(active);
+                libraryStatus.Text = error.Message;
+                return false;
+            }
+            RefreshBuildLibrary(selected);
+            RefreshPlay();
+            return true;
+        }
+
         async void StartBuild()
         {
             if (busy) return;
@@ -397,8 +538,14 @@ namespace LegaiaReborn
                 buildStatus.Text = "Choose the extracted Mystics source folder first.";
                 return;
             }
+            string installFolder = destination.Text;
+            if (installFolder.Length == 0)
+            {
+                ChooseDestination();
+                installFolder = destination.Text;
+                if (installFolder.Length == 0) return;
+            }
             string logPath = Path.Combine(store.Root, "logs", "mystics-build.log");
-            string executable = Path.Combine(directory, "Legaia2.exe");
             SetBusy(true);
             buildStatus.Text = "Mystics build running…";
             report.Text = "Build log: " + logPath + "\r\n\r\n";
@@ -408,14 +555,25 @@ namespace LegaiaReborn
             {
                 int exitCode = await Task.Run(delegate
                 {
-                    string disc = Path.Combine(directory, "disc");
-                    if (!Directory.Exists(disc) || Directory.GetFiles(disc, "*.iso").Length == 0)
-                        throw new IOException("Place your ISO in the Mystics disc folder first.");
-                    return BuildMonitor.Run(directory, logPath, QueueBuildLine);
+                    BuildInstallation.CheckGameIsClosed();
+                    BuildInstallation.ValidateDestination(installFolder);
+                    string disc = BuildInstallation.DiscImage(directory);
+                    int code = BuildMonitor.Run(directory, logPath, QueueBuildLine);
+                    if (code == 0)
+                    {
+                        QueueBuildLine("Installing runtime files into " + installFolder);
+                        BuildInstallation.Install(directory, installFolder, disc);
+                    }
+                    return code;
                 });
                 if (exitCode != 0) result = "Build failed with exit code " + exitCode + ".";
-                else if (!File.Exists(executable)) result = "Build returned success, but Legaia2.exe is missing.";
-                else result = "Build complete. Windows executable: " + executable;
+                else
+                {
+                    bool registered = SaveBuildLibrary(delegate { return store.AddInstallation(installFolder); });
+                    destination.Clear();
+                    result = registered ? "Build installed at " + installFolder :
+                        "Build installed at " + installFolder + ". Use Builds > Add existing to register it.";
+                }
             }
             catch (Exception error) { result = error.Message; }
             finally
@@ -463,26 +621,34 @@ namespace LegaiaReborn
 
         string GamePath(string relativePath)
         {
-            return builder.Text.Length == 0 ? null : Path.Combine(builder.Text, relativePath);
+            string directory = store.PlayDirectory;
+            return directory.Length == 0 ? null : Path.Combine(directory, relativePath);
+        }
+
+        static bool IsPlayable(string directory)
+        {
+            return !String.IsNullOrEmpty(directory) && File.Exists(Path.Combine(directory, BuildInstallation.GameExecutable));
         }
 
         void RefreshPlay()
         {
-            string executable = GamePath("Legaia2.exe");
+            string executable = GamePath(BuildInstallation.GameExecutable);
             bool ready = executable != null && File.Exists(executable);
             playGame.Enabled = !busy && ready;
             playStatus.Text = busy ? "Wait for the build operation to finish." :
-                ready ? GraphicsProfile.Name(store.Profile) + " graphics\n" + executable : "Build Legaia 2 in the Build screen to enable Play.";
+                ready ? GraphicsProfile.Name(store.Profile) + " graphics\n" + executable :
+                LauncherStore.IsManaged ? "RecompLauncher has not prepared a playable build." :
+                "Set an available build as active in Builds to enable Play.";
         }
 
         void PlayGame()
         {
             if (busy) return;
-            string executable = GamePath("Legaia2.exe");
+            string executable = GamePath(BuildInstallation.GameExecutable);
             if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
             try
             {
-                using (MysticsLaunch.Start(builder.Text, store.TextureIndex, store.Profile)) { }
+                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile)) { }
                 playStatus.Text = "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics.";
             }
             catch (Exception error) { playStatus.Text = error.Message; }

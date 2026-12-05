@@ -44,7 +44,9 @@ namespace LegaiaReborn
                     foreach (var item in (System.Collections.IEnumerable)release["assets"])
                     {
                         var asset = (Dictionary<string, object>)item;
-                        if (String.Equals((string)asset["name"], "LegaiaReborn-windows-x64.zip", StringComparison.OrdinalIgnoreCase))
+                        string name = (string)asset["name"];
+                        if (String.Equals(name, "LegaiaReborn-Installer.exe", StringComparison.OrdinalIgnoreCase) ||
+                            String.Equals(name, "LegaiaReborn-windows-x64.zip", StringComparison.OrdinalIgnoreCase))
                             return Site + "/releases/tag/" + Uri.EscapeDataString(tag);
                     }
                 }

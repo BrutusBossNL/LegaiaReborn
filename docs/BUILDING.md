@@ -55,19 +55,30 @@ in **Settings**. The build area displays the result and output location.
 
 [Mystics v0.1.2](https://github.com/WeAreTommyBruh/Mystics/releases/tag/v0.1.2)
 provides a separate Windows build from an owned USA `SLUS-20414` disc image.
-Extract its Windows source package and place the ISO in its `disc` folder.
-In **Build**, select that directory under **Mystics source folder** and select
-**Start Mystics build**. A staged v0.1.2 folder from this workspace is detected
-automatically. The launcher shows standard output and errors as they arrive.
+Extract its Windows source package and place your ISO in its `disc` folder.
+Use one ISO in that folder per build. In **Build**, select the extracted folder
+with **Choose source**. A staged v0.1.2 folder from this workspace is detected
+automatically. Select **Install location** to choose a new or empty folder
+and then select **Build and install**. The build runs in the source folder.
+The launcher shows standard output and errors as they arrive.
 It stores the latest full log in `logs/mystics-build.log` under the local data
 folder shown in Settings. The progress bar is indeterminate.
 
-The batch file can install build tools with WinGet. Upon successful completion,
-open the resulting `Legaia2.exe` in the Mystics directory. The supplied
-`build-windows.bat` can also be started separately. Translation output is logged in
-`analysis/port-latest.log` when the build reaches that stage. Mystics is
-experimental and its author reports Windows executable testing under Wine.
-Keep its ISO and build artifacts local.
+The batch file can install build tools with WinGet. The launcher installs
+`Legaia2.exe`, its runtime dependencies and notices, and a settings file that
+points to the original local ISO. Keep that ISO accessible. Each installed
+build stores its own saves under `userdata/saves`.
+
+Open **Builds** to see registered installations, add an existing build, or
+set the active build for **Play**. The first available build becomes active
+when there is no active selection. Removing a build from the list keeps its
+files and saves on disk. A legacy build registered directly from a Mystics
+source folder follows that source folder's latest compilation. Choose a new
+installation folder for each version you want to keep side by side.
+
+`build-windows.bat` can also be started separately. Translation output is
+logged in `analysis/port-latest.log` when the build reaches that stage.
+Keep the ISO and all outputs local.
 
 If the v0.1.2 Windows installer stops at the CMake MSI with code 1603,
 `tools/prepare-mystics-tools.ps1` provisions CMake and Ninja from verified
@@ -82,7 +93,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/prepare-mystics-tools.
 The repair checks the available tools from Git Bash, keeps the upstream batch
 file as `build-windows.upstream.bat`, and sets up the local batch entry point
 for the launcher. The portable tool paths apply to the build process only.
-Retry with **Build → Start Mystics build**.
+Retry with **Build → Build and install**.
 
 ## Test the upstream EE translator
 

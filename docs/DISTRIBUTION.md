@@ -8,9 +8,11 @@ releases, hosted CI artifacts, issue attachments or external download links.
 
 After a source build, run
 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-launcher.ps1`.
-It creates `LegaiaRebornSetup.exe` and `LegaiaReborn-windows-x64.zip` in
-`local/packages/`. The installer is unsigned and installs per user under
-`%LOCALAPPDATA%/Programs/LegaiaReborn` with a Start menu shortcut.
+It creates `LegaiaReborn-Installer.exe` and `LegaiaReborn-windows-x64.zip` in
+`local/packages/`. The unsigned installer lets each user choose a writable
+folder and creates a Start menu shortcut to that location. It suggests the
+previous launcher folder if the shortcut is valid, or
+`%LOCALAPPDATA%/Programs/LegaiaReborn` for a new installation.
 The setup and ZIP contain only `LegaiaReborn.exe`, `LICENSE` and
 `THIRD_PARTY_NOTICES.md`. Launcher preferences and Mystics data use separate
 locations. The installer does not install Mystics or copy games.
@@ -18,7 +20,8 @@ locations. The installer does not install Mystics or copy games.
 Successful pushes to `main` upload this launcher-only package as a GitHub
 Actions artifact for **Experimental**. **Stable** checks published GitHub
 releases, and **Preview** checks published prereleases. Both look for
-`LegaiaReborn-windows-x64.zip`. Updates links to the package page. Players
+`LegaiaReborn-Installer.exe` or `LegaiaReborn-windows-x64.zip`.
+Updates links to the package page. Players
 download and install updates themselves.
 
 RecompLauncher requires a portable package and a working prepare/start

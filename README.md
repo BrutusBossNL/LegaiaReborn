@@ -25,16 +25,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 .\build\launcher\LegaiaReborn.exe
 ```
 
-In **Build**, select a local Mystics source folder and start its build. **Play**
-becomes available when that folder contains `Legaia2.exe`. **Saves** opens the
-Mystics memory card directory. Under **Mods**, choose **Full HD** (default)
+In **Build**, select a local Mystics source folder and a new or empty
+installation folder, then select **Build and install**. In **Builds**, select a
+local installation and choose **Set active**. You can also add a completed
+build from another folder. **Play** and **Saves** use the active build.
+Under **Mods**, choose **Full HD** (default)
 for 1920 × 1080 widescreen output, edge smoothing and sharper menus, or
 **Original** for 640 × 480 at 4:3 with native render scale. The launcher applies
 the selected graphics settings each time you press **Play**. Full HD uses
 the existing game models and supports an optional compatible texture index.
 Original pauses texture overrides while keeping your chosen pack for when
-you return to Full HD. Both profiles use the same saves. Mystics handles
-controller input in the game.
+you return to Full HD. Both profiles share the saves of the active build.
+Mystics handles controller input in the game.
 
 **Updates** remembers your Stable, Preview or Experimental preference and
 checks GitHub for a launcher package. See [distribution](docs/DISTRIBUTION.md)

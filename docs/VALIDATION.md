@@ -69,3 +69,13 @@ directly. PS2 translation, boot and gameplay acceptance are pending.
 - Managed Play started a synthetic executable in the supplied RecompLauncher
   data folder and returned the child's exit code. Easy Setup, the external
   RecompLauncher application and Mystics gameplay remain untested.
+- An offscreen Windows GUI test built and installed two synthetic builds into
+  different folders, switched the active build, reopened the launcher, and
+  verified Play started only the selected executable. Removing a library
+  entry preserved the installed files. A separate local test installed the
+  existing Mystics output and verified the runtime file hashes and original
+  ISO reference. No new game compilation or gameplay run was needed for
+  these checks.
+- The packaged installer exposed an editable destination. Its file install
+  was tested in a separate folder and the installed launcher matched the
+  packaged executable by SHA-256.

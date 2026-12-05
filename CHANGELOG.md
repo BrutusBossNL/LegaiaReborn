@@ -4,6 +4,9 @@
 
 ### New
 
+- Choose the Windows launcher installation folder in `LegaiaReborn-Installer.exe`.
+- Install builds to separate folders, register existing builds, and choose
+  the active build for Play and Saves.
 - Built-in Full HD (default) and Original graphics options under Mods, applied
   when launching Mystics. Original pauses texture overrides.
 - Original character swap study with two skinned GLB models, a shared animation,
