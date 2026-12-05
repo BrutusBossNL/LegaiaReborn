@@ -27,7 +27,7 @@ Local results (2026-12-01, this initial source revision):
 
 CI results must be checked separately after the push.
 
-The original Windows trial builds locally, and an automated route verifies walls,
+The retired Windows trial was previously built locally, and an automated route verified walls,
 collectibles, the locked gate, completion and reset. The test drives the model
 directly. PS2 translation, boot and gameplay acceptance are pending.
 
@@ -57,3 +57,15 @@ directly. PS2 translation, boot and gameplay acceptance are pending.
   stderr, log persistence, exit codes, and retry. A separate offscreen UI
   smoke test exercised Start Mystics build, the progress indicator, and
   a successful result using a mock build. No game build was run.
+- Portable CMake 4.4.4 and Ninja 1.13.2 were verified by archive digest
+  and resolved through Git Bash with Python 3.13 and LLVM-MinGW Clang
+  23.1.5. CMake generated a Ninja build for a synthetic C++ program, which
+  compiled and ran successfully. This confirms the workaround for the MSI
+  step. The game build has not been run as part of this test.
+- The launcher UI loaded existing settings, persisted the new update channel
+  and texture selection, and enabled Play only when the configured test folder
+  contained the expected executable. The portable ZIP contained exactly the
+  launcher and two notices. The setup payload passed its local verification.
+- Managed Play started a synthetic executable in the supplied RecompLauncher
+  data folder and returned the child's exit code. Easy Setup, the external
+  RecompLauncher application and Mystics gameplay remain untested.

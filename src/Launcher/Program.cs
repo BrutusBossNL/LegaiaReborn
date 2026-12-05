@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -15,12 +17,31 @@ namespace LegaiaReborn
         static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
         [STAThread]
-        static void Main()
+        static int Main(string[] args)
         {
             SetCurrentProcessExplicitAppUserModelID("LegaiaReborn.Launcher");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (var launcher = new Launcher()) Application.Run(launcher);
+            try
+            {
+                var store = new LauncherStore();
+                if (args.Length == 1 && args[0] == "--recomp-play")
+                {
+                    if (!LauncherStore.IsManaged) throw new InvalidOperationException("This mode requires RecompLauncher.");
+                    using (var game = MysticsLaunch.Start(Path.Combine(store.Root, "Mystics"), null))
+                    {
+                        game.WaitForExit();
+                        return game.ExitCode;
+                    }
+                }
+                using (var launcher = new Launcher(store)) Application.Run(launcher);
+                return 0;
+            }
+            catch (Exception error)
+            {
+                if (!LauncherStore.IsManaged) MessageBox.Show(error.Message, "Legaia II Reborn");
+                return 1;
+            }
         }
     }
 
@@ -36,13 +57,13 @@ namespace LegaiaReborn
         readonly Panel content = new Panel { Dock = DockStyle.Fill };
         readonly Dictionary<string, Control> pages = new Dictionary<string, Control>();
         readonly Dictionary<string, Button> navigation = new Dictionary<string, Button>();
-        readonly TrialPanel trial = new TrialPanel { Dock = DockStyle.Fill, Visible = false };
-        readonly GamepadInput gamepad = new GamepadInput(AppDomain.CurrentDomain.BaseDirectory);
-        readonly Timer padTimer = new Timer { Interval = 20 };
         readonly Icon windowIcon;
-        readonly Label trialStatus = Caption("", Muted);
+        readonly Label playStatus = Caption("", Muted);
         readonly Label saveStatus = Caption("", Muted);
         readonly Label settingsStatus = Caption("", Muted);
+        readonly Label modsStatus = Caption("", Muted);
+        readonly Label updatesStatus = Caption("", Muted);
+        readonly ComboBox channel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
         readonly TextBox iso = Box(false);
         readonly TextBox builder = Box(false);
         readonly TextBox report = Box(true);
@@ -50,12 +71,10 @@ namespace LegaiaReborn
         readonly Timer logTimer = new Timer { Interval = 125 };
         readonly ConcurrentQueue<string> pendingLog = new ConcurrentQueue<string>();
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Visible = false, Style = ProgressBarStyle.Marquee };
-        Button inspect, export, browse, load, startBuild, chooseBuilder;
+        Button inspect, export, browse, playGame, startBuild, chooseBuilder, checkUpdates, openPackage;
+        string packageUrl;
         bool busy;
-        bool trialOpen;
         string currentPage;
-        Direction padDirection;
-        int nextPadMove;
 
         public Launcher() : this(new LauncherStore()) { }
 
@@ -93,14 +112,17 @@ namespace LegaiaReborn
             catch (Exception error) { settingsStatus.Text = error.Message; }
             iso.Text = store.IsoPath;
             builder.Text = store.BuilderPath;
-            if (builder.Text.Length == 0)
+            if (LauncherStore.IsManaged) builder.Text = Path.Combine(store.Root, "Mystics");
+            else if (builder.Text.Length == 0)
             {
                 string stagedBuilder = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                     @"..\..\local\providers\mystics-v0.1.2\source\Mystics-windows"));
                 if (File.Exists(Path.Combine(stagedBuilder, BuildMonitor.ScriptName))) builder.Text = stagedBuilder;
             }
             pages.Add("Settings", SettingsPage());
-            foreach (string name in new[] { "Play", "Build", "Saves", "Settings" })
+            pages.Add("Mods", ModsPage());
+            pages.Add("Updates", UpdatesPage());
+            foreach (string name in new[] { "Play", "Build", "Saves", "Mods", "Updates", "Settings" })
             {
                 string destination = name;
                 var button = ActionButton(name, delegate { Navigate(destination); });
@@ -115,9 +137,6 @@ namespace LegaiaReborn
             shell.Controls.Add(sidebar, 0, 0);
             shell.Controls.Add(content, 1, 0);
             Controls.Add(shell);
-            trial.StateChanged += delegate { RefreshTrialStatus(); };
-            Deactivate += delegate { trial.ClearInput(); padDirection = Direction.None; };
-            padTimer.Tick += delegate { PollController(); };
             logTimer.Tick += delegate { FlushBuildLog(); };
             FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
@@ -175,13 +194,12 @@ namespace LegaiaReborn
 
         Control PlayPage()
         {
-            var page = Page("Play", "Open a completed Mystics build from its output folder.", 52, 94, 0);
-            var play = ActionButton("Play runtime trial", delegate { OpenTrial(false); });
-            play.BackColor = Gold;
-            play.ForeColor = Canvas;
-            page.Controls.Add(Actions(play, ActionButton("Build status", delegate { Navigate("Build"); })), 0, 2);
-            page.Controls.Add(trialStatus, 0, 3);
-            page.Controls.Add(trial, 0, 4);
+            var page = Page("Play", "Launch your local Legaia 2 Windows build.", 52, 94, 0);
+            playGame = ActionButton("Play Legaia 2", PlayGame);
+            playGame.BackColor = Gold;
+            playGame.ForeColor = Canvas;
+            page.Controls.Add(Actions(playGame, ActionButton("Go to Build", delegate { Navigate("Build"); })), 0, 2);
+            page.Controls.Add(playStatus, 0, 3);
             return page;
         }
 
@@ -207,6 +225,11 @@ namespace LegaiaReborn
             page.Controls.Add(buildStatus, 0, 8);
             report.Text = "The build can install Windows build tools through WinGet. Build output appears here.";
             report.AccessibleName = "Build log";
+            if (LauncherStore.IsManaged)
+            {
+                chooseBuilder.Enabled = startBuild.Enabled = false;
+                buildStatus.Text = "Managed Play uses a prepared build in the RecompLauncher data folder.";
+            }
             page.Controls.Add(report, 0, 9);
             page.Controls.Add(progress, 0, 10);
             return page;
@@ -214,38 +237,70 @@ namespace LegaiaReborn
 
         Control SavesPage()
         {
-            var page = Page("Saves", "One local save slot for the original runtime trial.", 58, 60, 0);
-            var save = ActionButton("Save progress", SaveTrial);
-            load = ActionButton("Load and play", delegate { OpenTrial(true); });
-            page.Controls.Add(Actions(save, load), 0, 2);
+            var page = Page("Saves", "Manage the memory card created by Mystics.", 58, 60, 0);
+            var open = ActionButton("Open saves folder", delegate
+            {
+                string path = GamePath(@"userdata\saves");
+                if (path == null || !Directory.Exists(path)) { saveStatus.Text = "No Mystics saves folder found."; return; }
+                OpenTarget(path, saveStatus);
+            });
+            page.Controls.Add(Actions(open), 0, 2);
             page.Controls.Add(saveStatus, 0, 3);
             return page;
         }
 
         Control SettingsPage()
         {
-            var page = Page("Settings", "Preferences are stored on this PC.", 54, 46, 48, 62, 0);
-            var controller = new CheckBox { Text = "Enable controller input in the runtime trial",
-                Checked = store.ControllerEnabled, Dock = DockStyle.Fill };
-            controller.CheckedChanged += delegate
-            {
-                store.ControllerEnabled = controller.Checked;
-                ApplyControllerSetting();
-            };
-            page.Controls.Add(controller, 0, 2);
-            page.Controls.Add(Caption("Local data folder", Muted), 0, 3);
+            var page = Page("Settings", "Launcher preferences are stored on this PC.", 46, 48, 62, 0);
+            page.Controls.Add(Caption("Local data folder", Muted), 0, 2);
             var location = Box(false);
             location.ReadOnly = true;
             location.Text = store.Root;
-            page.Controls.Add(location, 0, 4);
-            page.Controls.Add(settingsStatus, 0, 5);
-            page.Controls.Add(Actions(ActionButton("Save settings", SaveSettings)), 0, 6);
+            page.Controls.Add(location, 0, 3);
+            page.Controls.Add(settingsStatus, 0, 4);
+            page.Controls.Add(Actions(ActionButton("Save settings", SaveSettings)), 0, 5);
+            return page;
+        }
+
+        Control ModsPage()
+        {
+            var page = Page("Mods", "Select a Mystics HD texture pack for the next launch.", 54, 100, 0);
+            page.Controls.Add(Actions(ActionButton("Choose texture index", ChooseTextureIndex),
+                ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 2);
+            page.Controls.Add(modsStatus, 0, 3);
+            return page;
+        }
+
+        Control UpdatesPage()
+        {
+            var page = Page("Updates", "Select a Windows launcher package channel.", 40, 54, 90, 0);
+            channel.Items.AddRange(new[] { "Stable", "Preview", "Experimental" });
+            channel.SelectedItem = store.Channel;
+            channel.AccessibleName = "Update channel";
+            channel.SelectedIndexChanged += delegate
+            {
+                store.Channel = (string)channel.SelectedItem;
+                packageUrl = null;
+                openPackage.Enabled = false;
+                try { PersistSettings(); updatesStatus.Text = store.Channel + " selected."; }
+                catch (Exception error) { updatesStatus.Text = error.Message; }
+            };
+            page.Controls.Add(Actions(channel), 0, 2);
+            checkUpdates = ActionButton("Check for package", CheckUpdates);
+            openPackage = ActionButton("Open on GitHub", delegate { OpenTarget(packageUrl, updatesStatus); });
+            openPackage.Enabled = false;
+            if (LauncherStore.IsManaged)
+            {
+                channel.Enabled = checkUpdates.Enabled = false;
+                updatesStatus.Text = "RecompLauncher manages package updates.";
+            }
+            page.Controls.Add(Actions(checkUpdates, openPackage), 0, 3);
+            page.Controls.Add(updatesStatus, 0, 4);
             return page;
         }
 
         void Navigate(string page)
         {
-            if (page != "Play") trial.ClearInput();
             if (currentPage != null) pages[currentPage].Visible = false;
             currentPage = page;
             pages[page].Visible = true;
@@ -254,9 +309,13 @@ namespace LegaiaReborn
                 item.Value.BackColor = item.Key == page ? Gold : Surface;
                 item.Value.ForeColor = item.Key == page ? Canvas : TextColor;
             }
-            if (page == "Saves") RefreshSaves(null);
-            ApplyControllerSetting();
-            if (page == "Play") RefreshTrialStatus();
+            if (page == "Saves")
+            {
+                string save = GamePath(@"userdata\saves\legaia2.ps2");
+                saveStatus.Text = save != null && File.Exists(save) ? save : "No local Mystics memory card found.";
+            }
+            if (page == "Mods") RefreshMods();
+            if (page == "Play") RefreshPlay();
         }
 
         void Browse()
@@ -293,8 +352,9 @@ namespace LegaiaReborn
         {
             busy = value;
             inspect.Enabled = export.Enabled = browse.Enabled = iso.Enabled = !value;
-            startBuild.Enabled = chooseBuilder.Enabled = !value;
+            startBuild.Enabled = chooseBuilder.Enabled = !value && !LauncherStore.IsManaged;
             progress.Visible = value;
+            RefreshPlay();
         }
 
         void ChooseBuilder()
@@ -382,74 +442,100 @@ namespace LegaiaReborn
 
         void SaveSettings()
         {
-            store.IsoPath = iso.Text.Trim();
-            store.BuilderPath = builder.Text;
-            try { store.SaveSettings(); settingsStatus.Text = "Settings saved."; }
+            try { PersistSettings(); settingsStatus.Text = "Settings saved."; }
             catch (Exception error) { settingsStatus.Text = error.Message; }
         }
 
-        void RefreshSaves(string message)
+        void PersistSettings()
         {
-            load.Enabled = File.Exists(store.SavePath);
-            saveStatus.Text = message ?? (load.Enabled ? "A local trial save is available." : "This slot is empty.");
+            store.IsoPath = iso.Text.Trim();
+            store.BuilderPath = builder.Text;
+            store.SaveSettings();
         }
 
-        void SaveTrial()
+        string GamePath(string relativePath)
         {
-            if (!trialOpen) { RefreshSaves("Open the runtime trial before saving progress."); return; }
-            try { store.SaveTrial(trial.SaveTrial()); RefreshSaves("Trial progress saved."); }
-            catch (Exception error) { RefreshSaves(error.Message); }
+            return builder.Text.Length == 0 ? null : Path.Combine(builder.Text, relativePath);
         }
 
-        void OpenTrial(bool restore)
+        void RefreshPlay()
         {
-            try { if (restore) trial.LoadTrial(store.LoadTrial()); }
-            catch (Exception error) { RefreshSaves(error.Message); return; }
-            trialOpen = true;
-            Navigate("Play");
-            trial.Visible = true;
-            trial.Focus();
+            string executable = GamePath("Legaia2.exe");
+            bool ready = executable != null && File.Exists(executable);
+            playGame.Enabled = !busy && ready;
+            playStatus.Text = busy ? "Wait for the build operation to finish." :
+                ready ? executable : "Build Legaia 2 in the Build screen to enable Play.";
         }
 
-        void RefreshTrialStatus()
+        void PlayGame()
         {
-            if (!trialOpen)
+            if (busy) return;
+            string executable = GamePath("Legaia2.exe");
+            if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
+            try
             {
-                trialStatus.Text = "Runtime trial\nCollect three gold cells and reach the exit in this original Windows test scene.";
-                return;
+                using (MysticsLaunch.Start(builder.Text, store.TextureIndex)) { }
+                playStatus.Text = "Started Legaia 2.";
             }
-            trialStatus.Text = (trial.Complete ? "Trial complete." : "Gold cells remaining: " + trial.Remaining) +
-                "\nArrows / WASD / D-pad / left stick to move. R or Start to restart.\n" +
-                (store.ControllerEnabled ? gamepad.Status : "Controller input is off.");
-            if (store.ControllerEnabled && gamepad.MappingError != null) trialStatus.Text += "\n" + gamepad.MappingError;
+            catch (Exception error) { playStatus.Text = error.Message; }
         }
 
-        void ApplyControllerSetting()
+        void ChooseTextureIndex()
         {
-            padTimer.Enabled = currentPage == "Play" && trialOpen && store.ControllerEnabled && gamepad.Ready;
-            if (!padTimer.Enabled) { gamepad.ClosePad(); padDirection = Direction.None; }
-        }
-
-        void PollController()
-        {
-            string previous = gamepad.Status;
-            bool restart;
-            Direction direction = gamepad.Poll(out restart);
-            if (previous != gamepad.Status) RefreshTrialStatus();
-            if (ActiveForm != this) return;
-            if (restart) trial.ResetTrial();
-            int now = Environment.TickCount;
-            if (direction != Direction.None && (direction != padDirection || unchecked(now - nextPadMove) >= 0))
+            using (var dialog = new OpenFileDialog { Filter = "Mystics texture index (textures_index.tsv)|textures_index.tsv", CheckFileExists = true })
             {
-                trial.MoveWithController(direction);
-                nextPadMove = unchecked(now + 115);
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!String.Equals(Path.GetFileName(dialog.FileName), "textures_index.tsv", StringComparison.OrdinalIgnoreCase))
+                {
+                    modsStatus.Text = "Choose textures_index.tsv from a Mystics-compatible texture pack.";
+                    return;
+                }
+                SetTextureIndex(dialog.FileName);
             }
-            padDirection = direction;
+        }
+
+        void SetTextureIndex(string path)
+        {
+            store.TextureIndex = path;
+            try { PersistSettings(); RefreshMods(); }
+            catch (Exception error) { modsStatus.Text = error.Message; }
+        }
+
+        void RefreshMods()
+        {
+            modsStatus.Text = store.TextureIndex.Length == 0 ? "Using Mystics' texture settings." : store.TextureIndex;
+        }
+
+        async void CheckUpdates()
+        {
+            string selected = store.Channel;
+            packageUrl = null;
+            openPackage.Enabled = false;
+            checkUpdates.Enabled = false;
+            channel.Enabled = false;
+            updatesStatus.Text = "Looking for " + selected + " packages…";
+            try
+            {
+                packageUrl = await Task.Run(() => UpdateCatalog.FindPackage(selected));
+                if (IsDisposed) return;
+                openPackage.Enabled = packageUrl != null;
+                updatesStatus.Text = packageUrl == null ? "No " + selected + " launcher package is available." :
+                    selected + " package available. Open GitHub to download it.";
+            }
+            catch (Exception error) { if (!IsDisposed) updatesStatus.Text = "Package check failed: " + error.Message; }
+            finally { if (!IsDisposed) { checkUpdates.Enabled = true; channel.Enabled = true; } }
+        }
+
+        static void OpenTarget(string target, Label status)
+        {
+            if (String.IsNullOrEmpty(target)) return;
+            try { using (Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true })) { } }
+            catch (Exception error) { status.Text = error.Message; }
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { padTimer.Dispose(); logTimer.Dispose(); gamepad.Dispose(); }
+            if (disposing) logTimer.Dispose();
             base.Dispose(disposing);
             if (disposing && windowIcon != null) windowIcon.Dispose();
         }

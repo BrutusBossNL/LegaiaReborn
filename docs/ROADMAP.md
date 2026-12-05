@@ -2,12 +2,8 @@
 
 1. **Foundation (implemented):** public source, project rules, Windows C# launcher,
    read-only disc/ELF inspector, content checks and synthetic CI.
-   The launcher also includes an original playable runtime trial for Windows
-   keyboard input, drawing, collision and a complete objective loop.
-   The trial also supports SDL gamepad input. An original arithmetic fixture
-   exercises C++ generation and native compilation independently.
-   The launcher has Play, Build, Saves and Settings navigation with local trial
-   progress and preferences.
+   The launcher has Play, Build, Saves, Mods, Updates and Settings. An original
+   arithmetic fixture exercises C++ generation and native compilation independently.
 2. **Input identity:** the developer CLI exports a bounded boot ELF with an
    atomic input manifest. Reviewed supported hashes are still pending.
 3. **Provider evaluation:** audit and pin PS2Recomp plus dependencies; compile with

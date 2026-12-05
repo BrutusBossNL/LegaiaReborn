@@ -1,7 +1,7 @@
 # Architecture and boundaries
 
-- `src/Launcher`: C# WinForms window with Play, Build, Saves and Settings.
-- `src/Core`: bounded ISO9660 and ELF32 inspection and the original trial state.
+- `src/Launcher`: C# WinForms window with Play, Build, Saves, Mods, Updates and Settings.
+- `src/Core`: bounded ISO9660 and ELF32 inspection.
 - `tools`: explicit-source build, CLI inspection and content allowlist checks.
 - `tests`: synthetic ISO/ELF fixtures, no game-derived bytes.
 - `assets/branding`: owner-supplied icon and logo.
@@ -23,13 +23,9 @@ compiler and configuration. Writes must be atomic, subprocess arguments separate
 and local build outputs isolated from existing installations and saves. A playable
 status requires runtime integration and actual game acceptance evidence.
 
-The original trial keeps its tile map and game rules in `RuntimeTrial`.
-`TrialPanel` handles keyboard input and renders the current state. The rules
-run independently of WinForms for deterministic tests.
-The launcher persists one validated runtime trial save and preferences under
-`%LOCALAPPDATA%/LegaiaReborn/local` using temporary files and atomic replacement.
-
-`GamepadInput` reads normalized SDL buttons and axes. The launcher polls on the
-UI thread while the trial view is open and applies actions while it has focus.
+The launcher persists preferences under `%LOCALAPPDATA%/LegaiaReborn/local`
+using temporary files and atomic replacement. Mystics owns the game process,
+gamepad input and memory card. Mods supplies the selected texture index to that
+process without changing Mystics' files.
 `tools/build-recomp-smoke.ps1` is separate from the launcher and writes an
 original native arithmetic fixture to ignored build and generated directories.

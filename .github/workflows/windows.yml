@@ -10,7 +10,7 @@ jobs:
       - name: Check tracked source allowlist
         shell: powershell
         run: ./tools/check-content.ps1 -Tracked
-      - name: Compile launcher and test disc parsing and trial rules
+      - name: Compile launcher and test disc parsing and build monitoring
         shell: powershell
         run: ./tools/build.ps1 -Test
       - name: Compile and run original native recompilation fixture
@@ -23,4 +23,16 @@ jobs:
           ./tools/build-recomp-smoke.ps1
       - name: Check whitespace
         run: git diff --check
-      # No game inputs or build artifacts are uploaded.
+      - name: Package launcher
+        shell: powershell
+        run: ./tools/package-launcher.ps1
+      - name: Upload Experimental launcher package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegaiaReborn-Experimental
+          retention-days: 14
+          path: |
+            local/packages/LegaiaRebornSetup.exe
+            local/packages/LegaiaReborn-windows-x64.zip
+          if-no-files-found: error

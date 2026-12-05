@@ -8,34 +8,50 @@ namespace LegaiaReborn
     {
         public readonly string Root;
         public string Builds { get { return Path.Combine(Root, "inputs"); } }
-        public string SavePath { get { return Path.Combine(Root, "trial.sav"); } }
         string SettingsPath { get { return Path.Combine(Root, "settings.txt"); } }
         public string IsoPath = "";
         public string BuilderPath = "";
-        public bool ControllerEnabled = true;
+        public string Channel = "Experimental";
+        public string TextureIndex = "";
+        public static bool IsManaged { get { return Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1"; } }
 
-        public LauncherStore() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LegaiaReborn", "local"))
+        public LauncherStore() : this(DefaultRoot())
         {
         }
 
         internal LauncherStore(string root) { Root = root; }
 
+        static string DefaultRoot()
+        {
+            if (!IsManaged)
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LegaiaReborn", "local");
+            string data = Environment.GetEnvironmentVariable("RECOMPLAUNCHER_DATA");
+            if (String.IsNullOrWhiteSpace(data) || !Path.IsPathRooted(data))
+                throw new IOException("RecompLauncher must supply an absolute data folder.");
+            return Path.GetFullPath(data);
+        }
+
         public void ReadSettings()
         {
             if (!File.Exists(SettingsPath)) return;
             string[] fields = ReadSmall(SettingsPath, 65536).Split('\n');
-            bool legacy = fields.Length == 3 && fields[0] == "launcher-1";
-            bool current = fields.Length == 4 && fields[0] == "launcher-2";
-            if ((!legacy && !current) || (fields[1] != "1" && fields[1] != "0"))
-                throw new InvalidDataException("Launcher settings are invalid.");
-            ControllerEnabled = fields[1] == "1";
-            IsoPath = fields[2];
-            if (current) BuilderPath = fields[3];
+            if (fields.Length == 5 && fields[0] == "launcher-3")
+            {
+                IsoPath = fields[1];
+                BuilderPath = fields[2];
+                if (fields[3] == "Stable" || fields[3] == "Preview" || fields[3] == "Experimental") Channel = fields[3];
+                TextureIndex = fields[4];
+            }
+            else if ((fields.Length == 3 && fields[0] == "launcher-1") ||
+                     (fields.Length == 4 && fields[0] == "launcher-2"))
+            {
+                IsoPath = fields[2];
+                if (fields.Length == 4) BuilderPath = fields[3];
+            }
+            else throw new InvalidDataException("Launcher settings are invalid.");
         }
 
-        public void SaveSettings() { Write(SettingsPath, "launcher-2\n" + (ControllerEnabled ? "1" : "0") + "\n" + IsoPath + "\n" + BuilderPath); }
-        public void SaveTrial(string value) { Write(SavePath, value); }
-        public string LoadTrial() { return ReadSmall(SavePath, 256); }
+        public void SaveSettings() { Write(SettingsPath, "launcher-3\n" + IsoPath + "\n" + BuilderPath + "\n" + Channel + "\n" + TextureIndex); }
 
         static string ReadSmall(string path, int maxBytes)
         {

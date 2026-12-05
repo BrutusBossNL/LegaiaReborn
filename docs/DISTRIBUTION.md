@@ -6,13 +6,29 @@ Users provide their own game dump locally. Generated C++, translated binaries,
 textures, audio, FMV, extracted ELF/IRX, BIOS, keys, saves and caches never go to
 releases, hosted CI artifacts, issue attachments or external download links.
 
-Source CI compiles and tests synthetic fixtures only and does not upload
-artifacts. A future launcher-only package must use an explicit allowlist:
-`LegaiaReborn.exe`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and documented required
-runtime notices. Verify embedded resources and dependency licenses before upload.
-For a controller-enabled package, also include the verified `SDL3.dll`,
-`gamecontrollerdb.txt`, `SDL-LICENSE.txt` and
-`SDL-GameControllerDB-LICENSE.txt`. Local mapping overrides stay with the user.
+After a source build, run
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-launcher.ps1`.
+It creates `LegaiaRebornSetup.exe` and `LegaiaReborn-windows-x64.zip` in
+`local/packages/`. The installer is unsigned and installs per user under
+`%LOCALAPPDATA%/Programs/LegaiaReborn` with a Start menu shortcut.
+The setup and ZIP contain only `LegaiaReborn.exe`, `LICENSE` and
+`THIRD_PARTY_NOTICES.md`. Launcher preferences and Mystics data use separate
+locations. The installer does not install Mystics or copy games.
+
+Successful pushes to `main` upload this launcher-only package as a GitHub
+Actions artifact for **Experimental**. **Stable** checks published GitHub
+releases, and **Preview** checks published prereleases. Both look for
+`LegaiaReborn-windows-x64.zip`. Updates links to the package page. Players
+download and install updates themselves.
+
+RecompLauncher requires a portable package and a working prepare/start
+contract for the game. With `RECOMPLAUNCHER=1`, the launcher uses
+`RECOMPLAUNCHER_DATA` as its data root and disables its own update checks.
+`--recomp-play` launches a prepared `Mystics/Legaia2.exe` under that root and
+returns the game's exit code. This adapter does not provide an Easy Setup
+step or a catalog listing. Those require a verified self-contained game
+setup that respects RecompLauncher's data and save paths. See its
+[integration guide](https://github.com/elripalda/RecompLauncher/blob/main/docs/ADD-SUPPORT.md).
 Never recursively package `build/`, `local/`, `generated/` or a provider checkout.
 
 No release has been published. A push to `main` is source delivery, not a stable

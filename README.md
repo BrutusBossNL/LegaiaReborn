@@ -8,7 +8,6 @@ An independent, open-source Windows-first project working toward a native
 recompilation of **Legaia 2: Duel Saga** for PlayStation 2.
 Launcher executable: **LegaiaReborn.exe**.
 
-**Current milestone: a playable Windows runtime trial with an original map.**
 The C# launcher inspects a user-selected
 ISO9660 disc, hashes it locally, and validates its BOOT2 ELF32 MIPS metadata.
 **Build** can export that ELF and its hash manifest for local analysis. It can
@@ -26,17 +25,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 .\build\launcher\LegaiaReborn.exe
 ```
 
-In **Play**, select **Play runtime trial**. Move with the arrow keys or WASD, collect
-three gold cells and enter the green gate. Press **R** to restart. The trial uses
-its own map and does not require an ISO.
-The build updates the same launcher path every time and includes controller
-support. Close the launcher before rebuilding. SDL supports D-pad and
-left-stick movement plus Start to restart. See [controller setup and custom
-mappings](docs/CONTROLLERS.md).
+In **Build**, select a local Mystics source folder and start its build. **Play**
+becomes available when that folder contains `Legaia2.exe`. **Saves** opens the
+Mystics memory card directory. **Mods** can select a compatible texture pack
+for the next launch. Mystics handles controller input in the game.
 
-**Saves** stores and restores one runtime trial slot. **Settings** saves the
-selected ISO path and whether controller input is enabled. Both use the local
-data folder shown in Settings.
+**Updates** remembers your Stable, Preview or Experimental preference and
+checks GitHub for a launcher package. See [distribution](docs/DISTRIBUTION.md)
+for the local Windows installer and portable ZIP. Close the launcher before
+rebuilding the same EXE.
 
 Choose your own legally obtained ISO in the launcher. Files remain on your PC;
 the launcher has no upload or telemetry functionality. The initial inspector

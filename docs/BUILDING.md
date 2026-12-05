@@ -4,8 +4,7 @@ Initial target: Windows x64, .NET Framework 4.8, Windows PowerShell 5.1.
 `tools/build.ps1` uses the in-box Framework64 C# compiler, a fixed list of
 project-owned source files and the supplied branding PNGs. It converts the icon
 to a multi-size Windows icon and embeds it for both the executable and window.
-It also embeds the logo. SDL dependencies are provisioned
-from pinned downloads and reused from a local cache.
+It also embeds the logo.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
@@ -16,14 +15,9 @@ The one active build is `build/launcher/LegaiaReborn.exe`. Each build replaces
 that executable after the requested checks pass. Close it before rebuilding.
 The developer CLI `LegaiaInspect.exe` and test runner `LegaiaTests.exe` go under
 `local/diagnostics/launcher/`. All three are compiled for x64. `LegaiaReborn.exe` is a GUI app
-with disc inspection and the original runtime trial. Tests cover synthetic disc
-inputs and a full trial route without a game image. Do not add a personal ISO
+with disc inspection and a Mystics build monitor. Tests cover synthetic disc
+inputs and build monitoring without a game image. Do not add a personal ISO
 path to build scripts.
-
-The build installs the pinned Windows x64 SDL runtime, mapping database and
-license files next to the executable. It verifies dependencies by SHA-256 in
-`local/cache/controller-sdk/`. Subsequent builds work offline with a valid cache.
-`-Test` also initializes the SDL library and loads the pinned database.
 
 From an x64 Visual Studio Developer PowerShell, run:
 
@@ -36,7 +30,7 @@ The script emits C++ from six original R5900 instructions, builds
 You can pass `-LlvmMingw` with the root of an existing x64 LLVM-MinGW toolchain
 or use `-EmitOnly` to inspect the generated C++. This fixture covers three
 integer opcodes. ELF loading, control flow and hardware services are outside
-its scope. The graphical trial remains a separate C# program.
+its scope.
 
 `-ExecutionPolicy Bypass` applies to this PowerShell process only; it does not
 change the machine policy. Review the build script before running it.
@@ -74,6 +68,21 @@ open the resulting `Legaia2.exe` in the Mystics directory. The supplied
 `analysis/port-latest.log` when the build reaches that stage. Mystics is
 experimental and its author reports Windows executable testing under Wine.
 Keep its ISO and build artifacts local.
+
+If the v0.1.2 Windows installer stops at the CMake MSI with code 1603,
+`tools/prepare-mystics-tools.ps1` provisions CMake and Ninja from verified
+portable ZIP files. Supply the extracted Mystics folder, an existing x64
+LLVM-MinGW folder, and the path to a working Python executable. The default
+Git Bash path can be overridden with `-GitBash`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/prepare-mystics-tools.ps1 -MysticsFolder 'C:\path\to\Mystics-windows' -LlvmMingw 'C:\path\to\llvm-mingw' -Python 'C:\path\to\python.exe'
+```
+
+The repair checks the available tools from Git Bash, keeps the upstream batch
+file as `build-windows.upstream.bat`, and sets up the local batch entry point
+for the launcher. The portable tool paths apply to the build process only.
+Retry with **Build → Start Mystics build**.
 
 ## Test the upstream EE translator
 
