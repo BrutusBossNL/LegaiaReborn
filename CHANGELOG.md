@@ -4,6 +4,10 @@
 
 ### New
 
+- Built-in Full HD (default) and Original graphics options under Mods, applied
+  when launching Mystics. Original pauses texture overrides.
+- Original character swap study with two skinned GLB models, a shared animation,
+  and a Blender preview.
 - Mystics F1 overlay patch with clearer option names, separate Video and
   Audio & Input tabs, and a Cheats tab for encounter and escape options.
 - Reproducible 1080p Blender study comparing hard edges, rounded geometry and

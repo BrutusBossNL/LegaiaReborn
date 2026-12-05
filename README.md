@@ -27,8 +27,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build.ps1 -Test
 
 In **Build**, select a local Mystics source folder and start its build. **Play**
 becomes available when that folder contains `Legaia2.exe`. **Saves** opens the
-Mystics memory card directory. **Mods** can select a compatible texture pack
-for the next launch. Mystics handles controller input in the game.
+Mystics memory card directory. Under **Mods**, choose **Full HD** (default)
+for 1920 × 1080 widescreen output, edge smoothing and sharper menus, or
+**Original** for 640 × 480 at 4:3 with native render scale. The launcher applies
+the selected graphics settings each time you press **Play**. Full HD uses
+the existing game models and supports an optional compatible texture index.
+Original pauses texture overrides while keeping your chosen pack for when
+you return to Full HD. Both profiles use the same saves. Mystics handles
+controller input in the game.
 
 **Updates** remembers your Stable, Preview or Experimental preference and
 checks GitHub for a launcher package. See [distribution](docs/DISTRIBUTION.md)

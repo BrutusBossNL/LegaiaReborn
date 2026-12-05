@@ -28,7 +28,8 @@ namespace LegaiaReborn
                 if (args.Length == 1 && args[0] == "--recomp-play")
                 {
                     if (!LauncherStore.IsManaged) throw new InvalidOperationException("This mode requires RecompLauncher.");
-                    using (var game = MysticsLaunch.Start(Path.Combine(store.Root, "Mystics"), null))
+                    store.ReadSettings();
+                    using (var game = MysticsLaunch.Start(Path.Combine(store.Root, "Mystics"), store.TextureIndex, store.Profile))
                     {
                         game.WaitForExit();
                         return game.ExitCode;
@@ -62,6 +63,7 @@ namespace LegaiaReborn
         readonly Label saveStatus = Caption("", Muted);
         readonly Label settingsStatus = Caption("", Muted);
         readonly Label modsStatus = Caption("", Muted);
+        readonly Label textureStatus = Caption("", Muted);
         readonly Label updatesStatus = Caption("", Muted);
         readonly ComboBox channel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
         readonly TextBox iso = Box(false);
@@ -71,7 +73,7 @@ namespace LegaiaReborn
         readonly Timer logTimer = new Timer { Interval = 125 };
         readonly ConcurrentQueue<string> pendingLog = new ConcurrentQueue<string>();
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Visible = false, Style = ProgressBarStyle.Marquee };
-        Button inspect, export, browse, playGame, startBuild, chooseBuilder, checkUpdates, openPackage;
+        Button inspect, export, browse, playGame, startBuild, chooseBuilder, checkUpdates, openPackage, fullHd, originalGraphics, chooseTexture;
         string packageUrl;
         bool busy;
         string currentPage;
@@ -264,10 +266,16 @@ namespace LegaiaReborn
 
         Control ModsPage()
         {
-            var page = Page("Mods", "Select a Mystics HD texture pack for the next launch.", 54, 100, 0);
-            page.Controls.Add(Actions(ActionButton("Choose texture index", ChooseTextureIndex),
-                ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 2);
-            page.Controls.Add(modsStatus, 0, 3);
+            var page = Page("Mods", "Choose how Legaia 2 looks the next time it starts.", 30, 55, 62, 30, 55, 80, 0);
+            page.Controls.Add(Caption("Built-in graphics presets", TextColor), 0, 2);
+            fullHd = ActionButton("Full HD (Default)", delegate { SelectGraphics(GraphicsProfile.FullHd); });
+            originalGraphics = ActionButton("Original", delegate { SelectGraphics(GraphicsProfile.Original); });
+            page.Controls.Add(Actions(fullHd, originalGraphics), 0, 3);
+            page.Controls.Add(modsStatus, 0, 4);
+            page.Controls.Add(Caption("Optional HD texture pack", TextColor), 0, 5);
+            chooseTexture = ActionButton("Choose texture index", ChooseTextureIndex);
+            page.Controls.Add(Actions(chooseTexture, ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 6);
+            page.Controls.Add(textureStatus, 0, 7);
             return page;
         }
 
@@ -464,7 +472,7 @@ namespace LegaiaReborn
             bool ready = executable != null && File.Exists(executable);
             playGame.Enabled = !busy && ready;
             playStatus.Text = busy ? "Wait for the build operation to finish." :
-                ready ? executable : "Build Legaia 2 in the Build screen to enable Play.";
+                ready ? GraphicsProfile.Name(store.Profile) + " graphics\n" + executable : "Build Legaia 2 in the Build screen to enable Play.";
         }
 
         void PlayGame()
@@ -474,8 +482,8 @@ namespace LegaiaReborn
             if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
             try
             {
-                using (MysticsLaunch.Start(builder.Text, store.TextureIndex)) { }
-                playStatus.Text = "Started Legaia 2.";
+                using (MysticsLaunch.Start(builder.Text, store.TextureIndex, store.Profile)) { }
+                playStatus.Text = "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics.";
             }
             catch (Exception error) { playStatus.Text = error.Message; }
         }
@@ -503,7 +511,24 @@ namespace LegaiaReborn
 
         void RefreshMods()
         {
-            modsStatus.Text = store.TextureIndex.Length == 0 ? "Using Mystics' texture settings." : store.TextureIndex;
+            bool original = store.Profile == GraphicsProfile.Original;
+            fullHd.BackColor = original ? Surface : Gold;
+            fullHd.ForeColor = original ? TextColor : Canvas;
+            originalGraphics.BackColor = original ? Gold : Surface;
+            originalGraphics.ForeColor = original ? Canvas : TextColor;
+            chooseTexture.Enabled = !original;
+            modsStatus.Text = original ? "640 x 480, 4:3, original sampling and textures." :
+                "1920 x 1080 output, widescreen, smoother edges, and sharper text.";
+            textureStatus.Text = original ? "Texture overrides are paused in Original." :
+                store.TextureIndex.Length == 0 ? "Using Mystics' texture settings." : store.TextureIndex;
+        }
+
+        void SelectGraphics(string profile)
+        {
+            string previous = store.Profile;
+            store.Profile = profile;
+            try { PersistSettings(); RefreshMods(); }
+            catch (Exception error) { store.Profile = previous; modsStatus.Text = error.Message; }
         }
 
         async void CheckUpdates()

@@ -63,3 +63,43 @@ The decompilation is a research reference and is not included in this repository
 
 The Windows translation tests use `eerecomp` as it covers the ELF-to-C++ step.
 The launcher has no runtime integration with either provider.
+
+## Modern models and character mods
+
+The renderer receives low-level PS2 graphics work. In the
+[ps2-native-recomp vector unit path](https://github.com/exoteric33/ps2-native-recomp#the-vector-units),
+the game's own vector programs still handle mesh transforms and lighting. A
+character replacement in the Windows recomp needs a hook in the game-side
+model and animation path, before the renderer receives draw data. The hook
+would need stable character identifiers, bind poses, skin weights and
+attachment points for equipment. Field, battle and cutscene models may need
+separate validation. The current launcher can select a graphics preset and
+texture pack. Neither that interface nor the PS2Recomp toolchain supplies a
+verified Legaia 2 skeletal model replacement.
+
+For a standalone original 3D project, [Godot's runtime file loader](https://docs.godotengine.org/en/stable/tutorials/io/runtime_file_loading_and_saving.html)
+supports external glTF assets, including binary GLB models. An engine-side
+loader can swap a rig-compatible mesh while the project owns its movement,
+animation, hit detection and equipment logic. Unreal Engine provides
+[MetaHuman](https://dev.epicgames.com/documentation/en-us/metahuman/metahuman-documentation)
+for photoreal original digital humans and an
+[IK Retargeter](https://dev.epicgames.com/documentation/en-us/unreal-engine/ik-rig-animation-retargeting-in-unreal-engine)
+for reusing motion across different skeletons. These are character production
+tools. A standalone game still needs its own environments, combat, events,
+menus and progression.
+
+### Original character study
+
+Run Blender 4.5 from the repository root to generate the two GLBs, their
+editable scene and a 1080p preview under the local output folder.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/render-character-swap.py -- local/character-study
+```
+
+Harbor Warden and Dune Scout use different meshes and materials with the same
+eleven-joint rig and one shared pose animation. The generator verifies each
+GLB contains a skin and animation, and both exports contain the same full set
+of joint names. The study generates original stylized assets independently
+of any disc. It is an asset pipeline prototype. The current game and launcher
+do not load these models.

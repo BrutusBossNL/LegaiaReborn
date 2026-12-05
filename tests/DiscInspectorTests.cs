@@ -47,8 +47,10 @@ static class DiscInspectorTests
         catch (EndOfStreamException) { Console.WriteLine("PASS " + name); return; }
         throw new Exception("Accepted malformed fixture: " + name);
     }
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Length != 0 || Path.GetFileName(Environment.GetCommandLineArgs()[0]) == "Legaia2.exe")
+            return GraphicsProfileTests.CaptureLaunch();
         try
         {
             var report = DiscInspector.InspectStream(new MemoryStream(Fixture()));
@@ -70,6 +72,7 @@ static class DiscInspectorTests
             Console.WriteLine("13 synthetic disc checks passed.");
             CheckBootExport();
             BuildMonitorTests.Run();
+            GraphicsProfileTests.Run();
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

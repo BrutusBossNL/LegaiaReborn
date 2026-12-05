@@ -13,6 +13,7 @@ namespace LegaiaReborn
         public string BuilderPath = "";
         public string Channel = "Experimental";
         public string TextureIndex = "";
+        public string Profile = GraphicsProfile.FullHd;
         public static bool IsManaged { get { return Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1"; } }
 
         public LauncherStore() : this(DefaultRoot())
@@ -35,12 +36,14 @@ namespace LegaiaReborn
         {
             if (!File.Exists(SettingsPath)) return;
             string[] fields = ReadSmall(SettingsPath, 65536).Split('\n');
-            if (fields.Length == 5 && fields[0] == "launcher-3")
+            bool v4 = fields.Length == 6 && fields[0] == "launcher-4";
+            if (v4 || (fields.Length == 5 && fields[0] == "launcher-3"))
             {
                 IsoPath = fields[1];
                 BuilderPath = fields[2];
                 if (fields[3] == "Stable" || fields[3] == "Preview" || fields[3] == "Experimental") Channel = fields[3];
                 TextureIndex = fields[4];
+                Profile = v4 && fields[5] == GraphicsProfile.Original ? GraphicsProfile.Original : GraphicsProfile.FullHd;
             }
             else if ((fields.Length == 3 && fields[0] == "launcher-1") ||
                      (fields.Length == 4 && fields[0] == "launcher-2"))
@@ -51,7 +54,7 @@ namespace LegaiaReborn
             else throw new InvalidDataException("Launcher settings are invalid.");
         }
 
-        public void SaveSettings() { Write(SettingsPath, "launcher-3\n" + IsoPath + "\n" + BuilderPath + "\n" + Channel + "\n" + TextureIndex); }
+        public void SaveSettings() { Write(SettingsPath, "launcher-4\n" + IsoPath + "\n" + BuilderPath + "\n" + Channel + "\n" + TextureIndex + "\n" + Profile); }
 
         static string ReadSmall(string path, int maxBytes)
         {
