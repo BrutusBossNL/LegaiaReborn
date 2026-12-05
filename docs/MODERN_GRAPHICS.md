@@ -14,14 +14,20 @@ The fourth pass protects likely skin tones before selecting the procedural
 relief, and limits the woven treatment to cool tones. The skin rule runs
 on all eligible draws regardless of scene. It also protects some similarly
 colored leather, paint and warm ground materials.
+The fifth pass adds directional grain to eligible wood-colored surfaces,
+irregular relief on eligible green cutouts, and ripple highlights on water
+overlays that use the same draw state as the opening lake. These rules run
+wherever the renderer encounters matching draws. The shader cannot identify
+individual buildings, fences, props, bodies of water or locations. It uses
+the game's existing shapes, light and fog.
 
-**Colored highlight glow** uses the finished picture to detect bright,
+**Highlight glow and sky tone** uses the finished picture to detect bright,
 saturated effects each frame. It adds a small colored halo around those pixels
-before the separate runtime overlay is drawn. In-game UI and prerecorded video
-can be part of the finished picture, so saturated highlights there can glow
-too. This screen-space post-process reads the composited color buffer. Both
-options default to on in Full HD, can be disabled independently, and take effect
-the next time the game starts.
+before the separate runtime overlay is drawn. It also grades broad blue
+regions near the top of the composition. These are screen-space estimates.
+The finished picture may include in-game UI and prerecorded video. Both
+Full HD graphics options default to on and can be disabled independently.
+Changes take effect the next time the game starts.
 
 New Mystics v0.1.2 installs prepare both shaders automatically. The launcher
 also prepares them in a matching existing Mystics source folder. The original
@@ -80,3 +86,10 @@ isolated the highlight pass over frames 3235–3245 of the opening cutscene.
 On frame 3240 it changed 81,850 of 2,073,600 pixels by up to 13 of 255 per
 channel. This test covers the opening area and cutscene. Combat scenes and
 long-session performance still require validation. Game captures stay local.
+
+The fifth material pass and second presentation pass were also tested from
+the same US disc save state in the opening village cutscene. Vulkan captures
+at frames 3600, 3960 and 4700 show the lake and pier, tree canopies, roofs and
+terrain. Direct3D 12 loaded both passes and captured frame 3600. The effects
+use the original game geometry. Validating other regions and battles still
+requires additional captures.

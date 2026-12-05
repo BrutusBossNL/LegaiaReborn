@@ -4,6 +4,10 @@
 
 ### New
 
+- Full HD adds directional wood grain, irregular foliage detail, ripple
+  highlights on compatible water overlays and a subtle sky color grade.
+- Local Blender retargeting of Lang's head and neck motion onto the two
+  portrait rig variants using a reviewed external motion decoder.
 - Blender rig proof using CC0 facial shapes and weights, with a shared
   animation clip and separately verified material and model variants.
 - Protect character skin tones from unwanted procedural terrain and cloth

@@ -35,7 +35,7 @@ for 1920 × 1080 widescreen output, edge smoothing and sharper menus, or
 the selected graphics settings each time you press **Play**. Full HD uses
 the existing game models and supports an optional compatible texture index.
 Compatible Mystics GPU builds also support procedural material detail and
-colored highlight glow, under **Mods**. See [modern graphics](docs/MODERN_GRAPHICS.md).
+highlight glow and sky tone, under **Mods**. See [modern graphics](docs/MODERN_GRAPHICS.md).
 Original pauses texture overrides while keeping your chosen pack for when
 you return to Full HD. Both profiles share the saves of the active build.
 Mystics handles controller input in the game.

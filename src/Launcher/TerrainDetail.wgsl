@@ -48,6 +48,43 @@ fn reborn_stone(uv: vec2<f32>) -> f32 {
     return mix(layers, pores, 0.29);
 }
 
+fn reborn_wood(uv: vec2<f32>) -> f32 {
+    let bend = reborn_earth(uv * vec2<f32>(0.18, 0.06));
+    let grain = reborn_earth(vec2<f32>(uv.x * 0.96 + bend * 1.8, uv.y * 0.15));
+    let pores = reborn_earth(uv * vec2<f32>(1.47, 0.63) + vec2<f32>(17.0, 9.0));
+    return mix(grain, pores, 0.23);
+}
+
+fn reborn_leaf(uv: vec2<f32>) -> f32 {
+    let warp = vec2<f32>(reborn_earth(uv * 0.31), reborn_earth(uv * 0.27 + vec2<f32>(7.0, 17.0)));
+    let p = uv * vec2<f32>(0.64, 0.52) + warp * 1.65;
+    let row = floor(p.y);
+    let x = p.x + fract(row * 0.57);
+    let seed = reborn_hash(vec2<f32>(floor(x), row));
+    let pos = fract(vec2<f32>(x, p.y)) - vec2<f32>(0.37 + 0.26 * seed, 0.5);
+    let arc = pos.x + (seed - 0.5) * pos.y * 2.1;
+    let ribs = 0.5 + 0.5 * cos((abs(arc) * 2.4 + pos.y * 1.9) * 10.0);
+    let leaf = 1.0 - smoothstep(0.13, 0.35 + seed * 0.13, length(vec2<f32>(arc * 1.4, pos.y)));
+    return mix(warp.x * 0.7, leaf * (0.32 + 0.40 * ribs + 0.24 * seed), 0.56);
+}
+
+fn reborn_water_gain(uv: vec2<f32>, texel: u32, light: vec3<f32>) -> vec3<f32> {
+    let c = unpack4(texel).rgb / 255.0;
+    let lit = c * clamp(light / 128.0, vec3<f32>(0.0), vec3<f32>(1.4));
+    let cool = max(c.b - c.r, (light.b - light.r) / 128.0);
+    let liquid = smoothstep(-0.02, 0.07, cool) * smoothstep(0.052, 0.25, max(lit.b, lit.g));
+    if (liquid <= 0.0) {
+        return vec3<f32>(1.0);
+    }
+    let phase = reborn_earth(uv * 0.19) * 4.2;
+    let wave = sin(uv.x * 0.57 + uv.y * 1.62 + phase);
+    let intersecting = sin(-uv.x * 1.08 + uv.y * 1.09 - phase);
+    let glint = smoothstep(0.53, 0.95, wave * 0.58 + intersecting * 0.42);
+    let fade = 1.0 - smoothstep(0.26, 0.82, reborn_terrain_footprint);
+    return vec3<f32>(1.0) + liquid * fade * (-vec3<f32>(0.075, 0.047, 0.024) +
+        glint * vec3<f32>(0.13, 0.38, 0.52));
+}
+
 fn reborn_fiber(uv: vec2<f32>) -> f32 {
     let skew = vec2<f32>(uv.x + uv.y * 0.28, uv.y - uv.x * 0.28);
     let threads = abs(fract(skew * vec2<f32>(0.54, 0.41)) * 2.0 - vec2<f32>(1.0));
@@ -55,7 +92,7 @@ fn reborn_fiber(uv: vec2<f32>) -> f32 {
     return mix(threads.x, threads.y, select(0.35, 0.65, over)) * 0.63 + reborn_earth(uv * 0.55) * 0.37;
 }
 
-fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> vec3<f32> {
+fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>, cutout: bool) -> vec3<f32> {
     let c = unpack4(texel).rgb / 255.0;
     // The GS stream has no skin material tag. Leave warm complexion-like texels
     // alone before selecting a procedural height pattern. This also protects
@@ -74,9 +111,12 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> ve
     let hi = max(c.r, max(c.g, c.b));
     let range = hi - min(c.r, min(c.g, c.b));
     let stone = 0.65 * (1.0 - smoothstep(0.055, 0.21, range)) * (1.0 - smoothstep(0.63, 0.86, hi));
+    let wood = 0.95 * smoothstep(0.0, 0.025, c.r - c.b) *
+                (1.0 - smoothstep(0.08, 0.16, range)) * (1.0 - smoothstep(0.47, 0.70, hi));
     let fiber = 0.55 * smoothstep(0.09, 0.24, c.b - c.r) * smoothstep(0.06, 0.17, range) *
                 (1.0 - smoothstep(0.55, 0.82, hi));
-    let detail = max(max(green, earth), max(stone, fiber)) * smoothstep(0.055, 0.22, hi);
+    let solid = max(wood, max(stone, fiber));
+    let detail = max(max(green, earth), solid) * smoothstep(0.055, 0.22, hi);
     if (detail <= 0.0) {
         return vec3<f32>(1.0);
     }
@@ -86,13 +126,21 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> ve
     let offset = vec2<f32>(0.38, -0.29);
     var relief: f32;
     var height: f32;
-    let grassy = green >= max(earth, max(stone, fiber));
+    let grassy = green >= max(earth, solid);
     if (grassy) {
-        height = reborn_grass(uv);
-        relief = height - reborn_grass(uv + offset);
-    } else if (earth >= max(stone, fiber)) {
+        if (cutout) {
+            height = reborn_leaf(uv);
+            relief = height - reborn_leaf(uv + offset);
+        } else {
+            height = reborn_grass(uv);
+            relief = height - reborn_grass(uv + offset);
+        }
+    } else if (earth >= solid) {
         height = reborn_earth(uv);
         relief = height - reborn_earth(uv + offset);
+    } else if (wood >= max(stone, fiber)) {
+        height = reborn_wood(uv);
+        relief = height - reborn_wood(uv + vec2<f32>(0.42, -0.12));
     } else if (stone >= fiber) {
         height = reborn_stone(uv);
         relief = height - reborn_stone(uv + offset);

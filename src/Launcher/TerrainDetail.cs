@@ -4,10 +4,11 @@ namespace LegaiaReborn
 {
     static class TerrainDetail
     {
-        public const string Filename = "legaiabuild-materials-v4.wgsl";
-        public const string PreviousFilename = "legaiabuild-materials-v3.wgsl";
-        public const string EarlierFilename = "legaiabuild-materials-v2.wgsl";
-        public const string LegacyFilename = "legaiabuild-terrain-v1.wgsl";
+        public const string Filename = "legaiabuild-materials-v5.wgsl";
+        public const string PreviousFilename = "legaiabuild-materials-v4.wgsl";
+        public static readonly string[] FallbackFilenames = {
+            PreviousFilename, "legaiabuild-materials-v3.wgsl", "legaiabuild-materials-v2.wgsl", "legaiabuild-terrain-v1.wgsl"
+        };
         const string ShaderHash = "903D3D213B71785954EDB95728DF3BCB99BB300A0AA6087A8CB827D9859E6E37";
         const string PlotAnchor = "fn plot(s: Setup,";
         const string TexelAnchor = "        let tr = i32(t & 0xFFu);";
@@ -69,9 +70,20 @@ namespace LegaiaReborn
     }
 ");
             shader = shader.Insert(texture, @"
-        let visible_surface = !has(s, F_ABE) || (has(s, F_ATE) && (t >> 24u) >= 96u);
-        if (visible_surface && reborn_terrain_footprint < 1.15) {
-            reborn_gain = reborn_surface_gain(t, vec2<f32>(u, v), vec3<f32>(at.r, at.g, at.b));
+        if (reborn_terrain_footprint < 1.15) {
+            let blended = has(s, F_ABE);
+            let cutout = blended && has(s, F_ATE) && (t >> 24u) >= 96u;
+            let vertex_light = vec3<f32>(at.r, at.g, at.b);
+            // The opening lake uses a fogged, framebuffer-only additive overlay.
+            let water_overlay = blended && has(s, F_FGE) && has(s, F_ATE) && !has(s, F_FST) &&
+                mode(s, 0u, 3u) == 0u && mode(s, 4u, 2u) == 1u &&
+                mode(s, 12u, 8u) == 72u && s.tw == 6u && s.th == 6u &&
+                at.a > 0.0 && at.a < 64.0;
+            if (water_overlay) {
+                reborn_gain = reborn_water_gain(vec2<f32>(u, v), t, vertex_light);
+            } else if (!blended || cutout) {
+                reborn_gain = reborn_surface_gain(t, vec2<f32>(u, v), vertex_light, cutout);
+            }
         }
 ");
             shader = shader.Insert(color, "    var reborn_gain = vec3<f32>(1.0);\n");

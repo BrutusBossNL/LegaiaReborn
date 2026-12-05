@@ -57,6 +57,24 @@ dialogue or cutscene events into this representation before the game can
 swap skinned models. Field, battle and cutscene bindings need individual
 checks. The public launcher continues its existing texture override workflow.
 
+## Local retargeting from the US disc
+
+The Blender retarget script reads two clips from the locally extracted
+`data/battle/Lang_dmy.mov`. It transfers the neck and head rotations to both
+portrait meshes, referencing the game's `lngdef` neutral clip. The default
+preview uses all 40 frames of `lngfrun` at 30 fps, matching the preview rate
+of the upstream viewer. The output only animates those two bones.
+
+```powershell
+blender --background local/character-study/rig-demo/portrait-rig.blend --python-exit-code 1 --python tools/retarget-portrait-motion.py -- local/motion/data/battle/Lang_dmy.mov local/legaia2-decomp/tools/mov_tool.py local/character-study/rig-demo/portrait-legaia-motion.blend
+```
+
+Keep the extracted archive and the resulting Blender scene local. The script
+pins the MIT-licensed decoder from [Legaia2-Decomp](https://github.com/WeAreTommyBruh/Legaia2-Decomp/tree/7f9640f08f66704893d032ae6e6cdbd0b153171a/tools).
+The decoder and disc files are provided separately. The [upstream asset
+viewer](https://wearetommybruh.github.io/Legaia2-Decomp/viewer.html) can inspect
+the game's own model and motion files.
+
 ## Reusable online assets
 
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)

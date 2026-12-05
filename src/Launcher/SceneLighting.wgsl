@@ -30,3 +30,26 @@ fn reborn_highlight_spill(color: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let base = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
     return min(base + vec3<f32>(0.09), sqrt(base * base + spill * (vec3<f32>(1.0) - base) * 0.40));
 }
+
+fn reborn_bluebias(c: vec3<f32>) -> f32 {
+    return smoothstep(0.095, 0.21, c.b - c.r) * smoothstep(0.024, 0.09, c.b - c.g) *
+           smoothstep(0.29, 0.57, c.b);
+}
+
+fn reborn_sky_tone(color: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let top = 1.0 - smoothstep(0.22, 0.52, uv.y);
+    let center = reborn_bluebias(color);
+    if (top * center <= 0.0) {
+        return color;
+    }
+    let size = vec2<f32>(f32(blit.width), f32(blit.height));
+    let p = vec2<i32>(uv * size);
+    let dist = max(vec2<i32>(size * 0.008), vec2<i32>(1));
+    let left = reborn_bluebias(texel(blit.current, p.x - dist.x, p.y).rgb);
+    let right = reborn_bluebias(texel(blit.current, p.x + dist.x, p.y).rgb);
+    let above = reborn_bluebias(texel(blit.current, p.x, p.y - dist.y).rgb);
+    let below = reborn_bluebias(texel(blit.current, p.x, p.y + dist.y).rgb);
+    let wide = min(min(left, right), min(above, below));
+    let shift = mix(vec3<f32>(-0.032, 0.004, 0.047), vec3<f32>(0.038, 0.057, 0.051), uv.y * 2.0);
+    return color + shift * wide * center * top;
+}
