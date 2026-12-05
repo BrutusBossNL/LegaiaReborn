@@ -64,7 +64,7 @@ namespace LegaiaReborn
         readonly Label settingsStatus = Caption("", Muted);
         readonly Label modsStatus = Caption("", Muted);
         readonly Label textureStatus = Caption("", Muted);
-        readonly CheckBox terrainDetail = new CheckBox { Text = "Enhanced materials", Dock = DockStyle.Fill,
+        readonly CheckBox terrainDetail = new CheckBox { Text = "Enhanced materials and sprite edges", Dock = DockStyle.Fill,
             ForeColor = TextColor, BackColor = Canvas, Margin = Padding.Empty };
         readonly CheckBox sceneLighting = new CheckBox { Text = "Colored highlight glow", Dock = DockStyle.Fill,
             ForeColor = TextColor, BackColor = Canvas, Margin = Padding.Empty };

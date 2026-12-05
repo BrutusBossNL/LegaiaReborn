@@ -40,16 +40,17 @@ namespace LegaiaReborn
         }
 
         public static void Configure(StringDictionary environment, string key, string directory, string filename,
-                                     Func<string, string, string> prepare, string legacyFilename = null)
+                                     Func<string, string, string> prepare, params string[] fallbackNames)
         {
             if (environment.ContainsKey(key)) return;
             try
             {
                 string path = Path.Combine(directory, filename);
                 if (!File.Exists(path)) path = prepare(directory, directory);
-                if (path == null && legacyFilename != null)
+                foreach (string fallback in fallbackNames)
                 {
-                    string legacy = Path.Combine(directory, legacyFilename);
+                    if (path != null) break;
+                    string legacy = Path.Combine(directory, fallback);
                     if (File.Exists(legacy)) path = legacy;
                 }
                 if (path != null) environment[key] = path;

@@ -4,6 +4,10 @@
 
 ### New
 
+- Irregular grass surface detail and coverage filtering for eligible text
+  and icon sprites in compatible Full HD builds.
+- Original landscape study with individually modeled grass blades, raised
+  terrain, rocks and ray-traced shadows in the Blender preview.
 - Expanded Full HD material detail for stone and fabric, and a separately
   toggled colored-highlight glow on compatible Mystics GPU builds.
 - Original 3D arena study with textured stone, grass geometry, lamps and

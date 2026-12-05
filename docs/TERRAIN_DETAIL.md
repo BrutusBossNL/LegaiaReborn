@@ -1,6 +1,6 @@
 # Full HD terrain detail
 
-The Windows launcher enables **Mods → Enhanced materials** by default in Full HD.
+The Windows launcher enables **Mods → Enhanced materials and sprite edges** by default in Full HD.
 It can be disabled for a direct comparison at the same resolution. The change
 takes effect on the next launch. Original uses the built-in renderer.
 

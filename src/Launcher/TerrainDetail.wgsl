@@ -1,26 +1,12 @@
 // Original procedural surface detail for textured 3D triangles.
 // The game still supplies the triangle, texture, vertex light and fog.
 var<private> reborn_terrain_footprint: f32;
+var<private> reborn_glyph_edge: bool;
 
 fn reborn_hash(id: vec2<f32>) -> f32 {
     let p = fract(vec3<f32>(id.x, id.y, id.x) * vec3<f32>(0.1031, 0.11369, 0.13787));
     let q = p + dot(p, p.yzx + vec3<f32>(19.19));
     return fract((q.x + q.y) * q.z);
-}
-
-fn reborn_grass(uv: vec2<f32>) -> f32 {
-    let p = uv * vec2<f32>(0.64, 0.32);
-    let id = floor(p);
-    let f = fract(p);
-    let noise = reborn_hash(id);
-    let start = 0.04 + 0.23 * reborn_hash(id + vec2<f32>(17.0, 29.0));
-    let blade_length = 0.49 + 0.22 * noise;
-    let t = clamp((f.y - start) / blade_length, 0.0, 1.0);
-    let taper = mix(0.33, 0.075, t);
-    let bend = (noise - 0.5) * (0.48 + 0.25 * t * t);
-    let blade = clamp(1.0 - abs(f.x - 0.5 - bend) / taper, 0.0, 1.0);
-    let ends = smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(0.72, 1.0, t));
-    return blade * ends * mix(0.55, 1.0, noise);
 }
 
 fn reborn_earth(uv: vec2<f32>) -> f32 {
@@ -31,6 +17,29 @@ fn reborn_earth(uv: vec2<f32>) -> f32 {
     let top = mix(reborn_hash(id), reborn_hash(id + vec2<f32>(1.0, 0.0)), w.x);
     let bottom = mix(reborn_hash(id + vec2<f32>(0.0, 1.0)), reborn_hash(id + vec2<f32>(1.0, 1.0)), w.x);
     return mix(top, bottom, w.y);
+}
+
+fn reborn_tuft(p: vec2<f32>) -> f32 {
+    let id = floor(p);
+    let seed = reborn_hash(id);
+    let shape = reborn_hash(id + vec2<f32>(17.0, 29.0));
+    let f = fract(p) - vec2<f32>(0.32 + seed * 0.36, 0.3 + shape * 0.4);
+    let lean = mix(-2.2, 2.2, shape);
+    let lengthwise = (f.y + lean * f.x) * inverseSqrt(1.0 + lean * lean);
+    let across = (f.x - lean * f.y) * inverseSqrt(1.0 + lean * lean) - 0.45 * lengthwise * lengthwise;
+    let tip = clamp(abs(lengthwise) / mix(0.12, 0.36, seed), 0.0, 1.0);
+    let width = mix(0.095, 0.018, tip);
+    let blade = (1.0 - smoothstep(0.0, width, abs(across))) * (1.0 - smoothstep(0.52, 1.0, tip));
+    let boundary = smoothstep(0.02, 0.16, min(min(fract(p.x), 1.0 - fract(p.x)), min(fract(p.y), 1.0 - fract(p.y))));
+    return blade * boundary * mix(0.38, 1.0, seed);
+}
+
+fn reborn_grass(uv: vec2<f32>) -> f32 {
+    let p = uv * 0.59;
+    let distortion = vec2<f32>(reborn_earth(uv * 0.29), reborn_earth(uv * 0.33 + vec2<f32>(13.0, 23.0)));
+    let warped = p + distortion * 1.4;
+    let cross_layer = vec2<f32>(warped.x * 0.71 - warped.y * 0.70, warped.x * 0.70 + warped.y * 0.71);
+    return max(reborn_tuft(warped), 0.72 * reborn_tuft(cross_layer * 1.46 + vec2<f32>(5.7, 9.2)));
 }
 
 fn reborn_stone(uv: vec2<f32>) -> f32 {
@@ -46,7 +55,7 @@ fn reborn_fiber(uv: vec2<f32>) -> f32 {
     return mix(threads.x, threads.y, select(0.35, 0.65, over)) * 0.63 + reborn_earth(uv * 0.55) * 0.37;
 }
 
-fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f32 {
+fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> vec3<f32> {
     let c = unpack4(texel).rgb / 255.0;
     let green = smoothstep(-0.02, 0.035, c.g - c.r) * smoothstep(0.018, 0.075, c.g - c.b);
     let earth = smoothstep(0.015, 0.07, c.r - c.g) *
@@ -59,7 +68,7 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f3
                 (1.0 - smoothstep(0.55, 0.82, hi));
     let detail = max(max(green, earth), max(stone, fiber)) * smoothstep(0.055, 0.22, hi);
     if (detail <= 0.0) {
-        return 1.0;
+        return vec3<f32>(1.0);
     }
 
     // Two samples along a fixed, shallow material-space light direction approximate a normal from height.
@@ -67,7 +76,8 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f3
     let offset = vec2<f32>(0.38, -0.29);
     var relief: f32;
     var height: f32;
-    if (green >= max(earth, max(stone, fiber))) {
+    let grassy = green >= max(earth, max(stone, fiber));
+    if (grassy) {
         height = reborn_grass(uv);
         relief = height - reborn_grass(uv + offset);
     } else if (earth >= max(stone, fiber)) {
@@ -82,6 +92,42 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f3
     }
     let light = clamp(dot(vertex_light, vec3<f32>(0.213, 0.715, 0.072)) / 128.0, 0.0, 1.0);
     let fade = 1.0 - smoothstep(0.38, 1.15, reborn_terrain_footprint);
-    let shade = (0.50 * relief * light + (height - 0.45) * mix(0.12, 0.24, green));
-    return 1.0 + clamp(shade * detail * fade, -0.22, 0.22);
+    var shade = vec3<f32>(0.36 * relief * light + (height - 0.35) * mix(0.12, 0.30, green));
+    if (grassy) {
+        let soil_mix = reborn_earth(uv * 0.13 + vec2<f32>(9.0, 4.0));
+        let dry = smoothstep(0.53, 0.83, soil_mix);
+        shade += mix(vec3<f32>(-0.09, 0.08, -0.03), vec3<f32>(0.22, -0.07, 0.03), dry) * 0.67;
+    }
+    return vec3<f32>(1.0) + clamp(shade * detail * fade, vec3<f32>(-0.23), vec3<f32>(0.25));
+}
+
+// Interpolate sprite coverage with premultiplied color so adjacent transparent
+// atlas texels cannot darken the anti-aliased edge of a glyph.
+fn reborn_glyph_sample(s: Setup, uin: f32, vin: f32, k: u32) -> u32 {
+    let p = vec2<f32>(uin, vin) - vec2<f32>(0.5);
+    let ij = vec2<i32>(floor(p));
+    let f = fract(p);
+    let c00 = fetch(s, ij.x, ij.y, k);
+    let c10 = fetch(s, ij.x + 1, ij.y, k);
+    let c01 = fetch(s, ij.x, ij.y + 1, k);
+    let c11 = fetch(s, ij.x + 1, ij.y + 1, k);
+    let a = unpack4(c00);
+    let b = unpack4(c10);
+    let c = unpack4(c01);
+    let d = unpack4(c11);
+    let low = min(min(a.a, b.a), min(c.a, d.a));
+    let high = max(max(a.a, b.a), max(c.a, d.a));
+    if (high - low < 24.0 || low > 8.0) {
+        if (has(s, F_BILINEAR)) {
+            return blend4(c00, c10, c01, c11,
+                select(f.x, sharpen(f.x), sharp_sprite), select(f.y, sharpen(f.y), sharp_sprite));
+        }
+        return fetch(s, i32(floor(uin)), i32(floor(vin)), k);
+    }
+    let w = vec4<f32>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    let aw = w * vec4<f32>(a.a, b.a, c.a, d.a);
+    let coverage = dot(aw, vec4<f32>(1.0));
+    let rgb = (aw.x * a.rgb + aw.y * b.rgb + aw.z * c.rgb + aw.w * d.rgb) / max(coverage, 0.0001);
+    let bytes = vec4<u32>(clamp(round(vec4<f32>(rgb, coverage)), vec4<f32>(0.0), vec4<f32>(255.0)));
+    return bytes.r | (bytes.g << 8u) | (bytes.b << 16u) | (bytes.a << 24u);
 }

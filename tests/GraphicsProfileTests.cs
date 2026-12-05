@@ -50,8 +50,11 @@ static class GraphicsProfileTests
             VerifyLaunch(root, settings, index, store.Profile, "1", "0", "640x480", "4:3", "crisp", "0");
 
             File.WriteAllText(index, "");
-            File.WriteAllText(Path.Combine(root, TerrainDetail.Filename), "Synthetic shader file");
             File.WriteAllText(Path.Combine(root, SceneLighting.Filename), "Synthetic present shader file");
+            File.WriteAllText(Path.Combine(root, TerrainDetail.PreviousFilename), "Synthetic previous shader file");
+            VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2",
+                expectedTerrain: TerrainDetail.PreviousFilename);
+            File.WriteAllText(Path.Combine(root, TerrainDetail.Filename), "Synthetic shader file");
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2");
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", false);
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", true, false);
@@ -63,14 +66,14 @@ static class GraphicsProfileTests
 
     static void VerifyLaunch(string root, string settings, string index, string profile,
         string scale, string texture, string resolution, string aspect, string filter, string text,
-        bool terrainEnabled = true, bool lightingEnabled = true)
+        bool terrainEnabled = true, bool lightingEnabled = true, string expectedTerrain = TerrainDetail.Filename)
     {
         using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled, lightingEnabled))
         {
             Check(child.WaitForExit(10000) && child.ExitCode == 0, "The synthetic game failed to start.");
         }
         string[] env = File.ReadAllLines(Path.Combine(root, "launch.txt"));
-        string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, TerrainDetail.Filename);
+        string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, expectedTerrain);
         string present = profile == GraphicsProfile.Original || !lightingEnabled ? "" : Path.Combine(root, SceneLighting.Filename);
         Check(env.Length == 5 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader && env[4] == present,
             "The synthetic game received the wrong environment.");

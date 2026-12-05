@@ -2,11 +2,14 @@
 
 ## Playable Full HD
 
-**Enhanced materials** expands the terrain shader with stone and woven surface
+**Enhanced materials and sprite edges** expands the terrain shader with stone and woven surface
 patterns. It uses color, UVs and draw state to select eligible surfaces. This
 can also affect similarly colored objects. It keeps existing textures as the
 base color, retains their original silhouettes and fades small detail with
 distance. It works alongside compatible optional texture override packs.
+The third pass adds irregular grass clumps in different directions and
+coverage filtering for eligible small, transparent indexed sprite edges.
+The [landscape study](LANDSCAPE_STUDY.md) uses authored 3D blades separately.
 
 **Colored highlight glow** uses the finished picture to detect bright,
 saturated effects each frame. It adds a small colored halo around those pixels
