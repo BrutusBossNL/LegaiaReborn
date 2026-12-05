@@ -1,0 +1,298 @@
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index ed6fe7d..ee15cef 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -113,12 +113,23 @@ constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,
+ // the program's key for the same thing, shown dim at the right end of the entry
+ constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "F11", "", "", ""};
+ // the player layout (Menu::set_player): the settings of a standalone game
+-constexpr int kPlayerEntries = 18;
+-constexpr Command kPlayerCommands[kPlayerEntries] = {Command::resume,    Command::resolution, Command::aspect,      Command::display_mode,
+-                                                     Command::vsync,     Command::renderer,   Command::anti_blur,   Command::look,
+-                                                     Command::fsr,       Command::antialias,  Command::sharp_2d,    Command::hd_textures,
+-                                                     Command::volume,   Command::speedup,    Command::random_encounters, Command::always_escape,
+-                                                     Command::change_keys, Command::quit};
++constexpr Command kVideo[] = {Command::resume, Command::resolution, Command::aspect, Command::display_mode,
++    Command::vsync, Command::renderer, Command::look, Command::anti_blur, Command::fsr,
++    Command::antialias, Command::sharp_2d, Command::hd_textures, Command::quit};
++constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::speedup, Command::change_keys, Command::quit};
++constexpr Command kCheats[] = {Command::resume, Command::random_encounters, Command::always_escape, Command::quit};
++struct PlayerTab {
++    const char *label;
++    const Command *commands;
++    int count;
++};
++template <std::size_t N>
++constexpr PlayerTab tab(const char *label, const Command (&commands)[N]) {
++    return {label, commands, static_cast<int>(N)};
++}
++constexpr PlayerTab kPlayerTabs[] = {tab("Video", kVideo), tab("Audio & Input", kAudioInput), tab("Cheats", kCheats)};
++constexpr int kPlayerTabCount = sizeof(kPlayerTabs) / sizeof(kPlayerTabs[0]);
++constexpr int kMaxPlayerRows = sizeof(kVideo) / sizeof(kVideo[0]);
+ constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
+ constexpr int kKeysPageChars = 58;
+ 
+@@ -129,20 +140,21 @@ constexpr std::uint32_t kPanel = rgba(12, 14, 20, 215), kFrame = rgba(96, 104, 1
+                         kText = rgba(226, 229, 236, 255), kBar = rgba(236, 190, 88, 248), kBarText = rgba(16, 16, 20, 255),
+                         kDim = rgba(140, 146, 162, 255), kBarDim = rgba(84, 62, 24, 255);
+ 
+-// the colours of a layout: the developer's quick menu, and the player's settings in the look of the game's own windows (a dark brown
+-// see-through box with a light edge, white text with a shadow)
++// Separate palettes for the developer quick menu and player settings.
+ struct Theme {
+     std::uint32_t panel, frame, title, text, bar, bar_text, dim, bar_dim;
+ };
+ constexpr Theme kDevTheme{kPanel, kFrame, kTitle, kText, kBar, kBarText, kDim, kBarDim};
+-constexpr Theme kPlayerTheme{rgba(34, 30, 26, 205), rgba(214, 204, 182, 255), rgba(236, 220, 172, 255), rgba(244, 242, 236, 255),
+-                             rgba(92, 82, 66, 150),  rgba(255, 255, 255, 255), rgba(168, 160, 146, 255), rgba(200, 192, 176, 255)};
++constexpr Theme kPlayerTheme{rgba(15, 19, 26, 250), rgba(49, 62, 77, 255), rgba(237, 197, 116, 255), rgba(233, 239, 248, 255),
++                             rgba(35, 57, 72, 255), rgba(255, 255, 255, 255), rgba(163, 182, 201, 255), rgba(166, 218, 227, 255)};
++constexpr auto kTabIdle = rgba(23, 31, 41, 255);
+ constexpr std::uint32_t kShadow = rgba(0, 0, 0, 200);
+ 
+ struct Canvas {
+     Picture &p;
+     void fill(int x, int y, int w, int h, std::uint32_t color) {
+         const int x0 = std::max(0, x), y0 = std::max(0, y), x1 = std::min(p.width, x + w), y1 = std::min(p.height, y + h);
++        if (x0 >= x1 || y0 >= y1) return;
+         for (int j = y0; j < y1; ++j) std::fill(p.rgba.begin() + j * p.width + x0, p.rgba.begin() + j * p.width + x1, color);
+     }
+     // one letter is 5 x 8 pixels of the font, each `s` x `s` screen pixels; a letter is 6 font pixels wide with its gap
+@@ -180,21 +192,21 @@ std::pair<std::string, std::string> player_entry(Command c, const Values &v, boo
+     static const char *const kSharp[] = {"Soft", "Sharp", "Sharpest"};
+     switch (c) {
+     case Command::resume: return {"Return to game", ""};
+-    case Command::resolution: return {"Resolution", v.resolution};
++    case Command::resolution: return {"Output resolution", v.resolution};
+     case Command::aspect: return {"Aspect ratio", !v.widescreen ? "4:3" : v.fill ? "Fill window" : "16:9"};
+-    case Command::display_mode: return {"Display", v.display_mode};
+-    case Command::vsync: return {"VSync", v.vsync ? "On" : "Off"};
+-    case Command::renderer: return {"Renderer", v.renderer};
+-    case Command::anti_blur: return {"Anti-blur", v.anti_blur ? "On" : "Off"};
+-    case Command::speedup: return {"Speed-up (F3 / R3)", std::to_string(v.speedup) + "x"};
+-    case Command::look: return {"Filtering", v.look};
+-    case Command::random_encounters: return {"Random encounters", v.random_encounters ? "On" : "Off"};
+-    case Command::always_escape: return {"Always escape", v.always_escape ? "On" : "Off"};
++    case Command::display_mode: return {"Display mode", v.display_mode};
++    case Command::vsync: return {"Vertical sync", v.vsync ? "On" : "Off"};
++    case Command::renderer: return {"Graphics renderer", v.renderer};
++    case Command::anti_blur: return {"Reduce motion blur", v.anti_blur ? "On" : "Off"};
++    case Command::speedup: return {"Fast-forward (F3 / R3)", std::to_string(v.speedup) + "x"};
++    case Command::look: return {"Image filtering", v.look};
++    case Command::random_encounters: return {"Skip random encounters", v.random_encounters ? "Off" : "On"};
++    case Command::always_escape: return {"Always Escape", v.always_escape ? "On" : "Off"};
+     case Command::hd_textures: return {"HD textures", v.hd_textures};
+     case Command::antialias: return {"Anti-aliasing", v.antialias};
+     case Command::fsr: return {"FSR upscaling", v.fsr ? "On" : "Off"};
+-    case Command::sharp_2d: return {"Text and menus", kSharp[v.sharp_next >= 0 && v.sharp_next <= 2 ? v.sharp_next : 1]};
+-    case Command::volume: return {"Volume", std::to_string(v.volume * 10) + "%"};
++    case Command::sharp_2d: return {"Menu and text sharpness", kSharp[v.sharp_next >= 0 && v.sharp_next <= 2 ? v.sharp_next : 1]};
++    case Command::volume: return {"Master volume", std::to_string(v.volume * 10) + "%"};
+     case Command::change_keys: return {"Keyboard and mouse controls", ""};
+     case Command::quit: return {quit_armed ? "Quit the game?  Press again to quit" : "Quit game", ""};
+     default: return {"", ""};
+@@ -227,8 +239,8 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
+ 
+ }  // namespace
+ 
+-int Menu::entries() const { return player_ ? kPlayerEntries : kEntries; }
+-Command Menu::command(int index) const { return player_ ? kPlayerCommands[index] : kCommands[index]; }
++int Menu::entries() const { return player_ ? kPlayerTabs[player_tab_].count : kEntries; }
++Command Menu::command(int index) const { return player_ ? kPlayerTabs[player_tab_].commands[index] : kCommands[index]; }
+ 
+ int Menu::count() const { return page_ == Page::keys ? key_rows_ + 2 : entries(); }
+ 
+@@ -254,6 +266,7 @@ void Menu::open() {
+     open_ = true;
+     quit_armed_ = false;
+     page_ = Page::main;
++    player_tab_ = 0;
+     capturing_ = false;
+     defaults_armed_ = false;
+     top_ = 0;
+@@ -331,6 +344,23 @@ bool Menu::select_at(int x, int y) {
+     return true;
+ }
+ 
++bool Menu::switch_tab(int delta) {
++    if (!player_ || page_ != Page::main) return false;
++    player_tab_ = (player_tab_ + delta % kPlayerTabCount + kPlayerTabCount) % kPlayerTabCount;
++    selected_ = 0;
++    quit_armed_ = false;
++    return true;
++}
++
++bool Menu::select_tab_at(int x, int y) {
++    if (!player_ || page_ != Page::main || tab_width_ <= 0 ||
++        y < tab_y_ || y >= tab_y_ + tab_height_ ||
++        x < tab_x_ || x >= tab_x_ + tab_width_ * kPlayerTabCount) return false;
++    const int next = (x - tab_x_) / tab_width_;
++    if (next != player_tab_) switch_tab(next - player_tab_);
++    return true;
++}
++
+ void Menu::draw_keys(int window_width, int window_height, const Values &values, Picture &out) {
+     const Theme &t = player_ ? kPlayerTheme : kDevTheme;
+     const std::string kTitleText = player_ ? "Keyboard and mouse controls" : "Change keys - the game waits",
+@@ -456,14 +486,13 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
+ 
+ void Menu::draw_player(int window_width, int window_height, const Values &values, Picture &out) {
+     const Theme &t = kPlayerTheme;
+-    static const std::string kTitleText = "Settings", kHint = "Enter / Cross: OK   Esc / Circle: back   < >: change";
+-    constexpr int kNameChars = 28, kValueChars = 24;
++    static const std::string kTitleText = "Settings", kHint = "Tab / LB RB: tabs   Enter / A: select   Esc / B: close";
++    constexpr int kNameChars = 31, kValueChars = 28;
+     const std::string controller = values.controller.empty() ? "No controller connected" : "Controller: " + values.controller;
+     const int chars = std::max({static_cast<int>(kHint.size()), 3 + kNameChars + kValueChars, static_cast<int>(std::min<std::size_t>(controller.size(), 46))});
+-    // in font pixels first, then as big as fits in about 3/4 of the window: the game's own windows are large and few
+-    const int pad = 10, bar_h = 14, bar_pad = 6, gap = 4;
++    const int pad = 10, bar_h = 14, bar_pad = 5, gap = 4, tabs_h = 16;
+     const int units_w = 2 * pad + 2 * bar_pad + chars * 6;
+-    const int units_h = pad + 8 + 12 + kPlayerEntries * bar_h + gap + 11 + 12 + 8 + pad;
++    const int units_h = pad + 16 + 7 + tabs_h + 8 + kMaxPlayerRows * bar_h + gap + 7 + 12 + 8 + pad;
+     const int s = std::clamp(std::min(window_height * 3 / 4 / units_h, window_width * 9 / 10 / units_w), 1, 8);
+     out.width = units_w * s;
+     out.height = units_h * s;
+@@ -473,31 +502,48 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+     Canvas c{out};
+     c.frame(out.width, s, t.frame);
+     int y = pad * s;
+-    c.shaded((pad + bar_pad) * s, y, s, kTitleText, t.title);
+-    y += 8 * s + 6 * s;
+-    c.fill(pad * s, y, out.width - 2 * pad * s, std::max(1, s / 2), t.frame);
+-    y += 6 * s;
++    c.text((pad + bar_pad) * s, y, s * 2, kTitleText, t.text);
++    y += 23 * s;
++    tab_x_ = out.x + pad * s;
++    tab_y_ = out.y + y;
++    tab_width_ = (out.width - 2 * pad * s) / kPlayerTabCount;
++    tab_height_ = tabs_h * s;
++    for (int i = 0; i < kPlayerTabCount; ++i) {
++        const int x = pad * s + i * tab_width_;
++        const bool active = i == player_tab_;
++        c.fill(x, y, tab_width_ - s, tab_height_, active ? t.bar : kTabIdle);
++        if (active) c.fill(x, y + tab_height_ - s, tab_width_ - s, s, t.title);
++        const std::string label = kPlayerTabs[i].label;
++        c.text(x + (tab_width_ - static_cast<int>(label.size()) * 6 * s) / 2, y + 4 * s,
++            s, label, active ? t.title : t.dim);
++    }
++    y += (tabs_h + 8) * s;
+     entry_x_ = out.x + pad * s;
+     entry_y_ = out.y + y;
+     entry_w_ = out.width - 2 * pad * s;
+     entry_h_ = bar_h * s;
+-    const int name_x = (pad + bar_pad + 3 * 6) * s, value_right = out.width - (pad + bar_pad) * s;
+-    for (int i = 0; i < kPlayerEntries; ++i) {
+-        const Command cmd = kPlayerCommands[i];
++    const int name_x = (pad + bar_pad) * s, value_right = out.width - (pad + bar_pad) * s;
++    for (int i = 0; i < entries(); ++i) {
++        const Command cmd = command(i);
+         const bool lit = i == selected_;
+         if (lit) {
+             c.fill(pad * s, y, out.width - 2 * pad * s, bar_h * s, t.bar);
+-            c.pointer((pad + bar_pad) * s, y + 3 * s, s, t.bar_text);
++            c.fill(pad * s, y, s, bar_h * s, t.title);
+         }
+         const auto [name, value] = player_entry(cmd, values, quit_armed_);
+-        c.shaded(name_x, y + 3 * s, s, name, lit ? t.bar_text : t.text);
++        c.text(name_x, y + 3 * s, s, name, lit ? t.bar_text : t.text);
+         if (!value.empty()) {
+             const std::string shown = lit ? "< " + value + " >" : value;
+-            c.shaded(value_right - static_cast<int>(shown.size()) * 6 * s + s, y + 3 * s, s, shown, lit ? t.bar_text : t.bar_dim);
++            c.text(value_right - static_cast<int>(shown.size()) * 6 * s + s, y + 3 * s, s, shown, lit ? t.bar_text : t.bar_dim);
+         }
+         y += bar_h * s;
+     }
+-    y += gap * s;
++    if (player_tab_ == 2) {
++        y += 12 * s;
++        c.text(name_x, y, s, "Scripted battles are unaffected.", t.dim);
++        c.text(name_x, y + 13 * s, s, "Always Escape works where fleeing is allowed.", t.dim);
++    }
++    y = entry_y_ - out.y + (kMaxPlayerRows * bar_h + gap) * s;
+     c.fill(pad * s, y, out.width - 2 * pad * s, std::max(1, s / 2), t.frame);
+     y += 6 * s;
+     c.shaded((pad + bar_pad) * s, y, s, controller.substr(0, static_cast<std::size_t>(chars)), t.dim);
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index c255940..fe7aa54 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -61,6 +61,8 @@ public:
+     Command side() const;                      // left and right: the entries that go through values (look, resolution), else none
+     bool quit_armed() const { return quit_armed_; }
+     bool select_at(int x, int y);
++    bool select_tab_at(int x, int y);
++    bool switch_tab(int delta);
+     // --- the keys page (Change keys): the same panel, one line per button ---
+     bool on_keys_page() const { return page_ == Page::keys; }
+     void set_key_rows(int count) { key_rows_ = count; }  // how many lines the page has (the window knows)
+@@ -69,8 +71,7 @@ public:
+     void stop_capture() { capturing_ = false; }
+     bool back();                                         // from the keys page to the main page; false when already there              // the mouse: highlight the entry under the pointer (window pixels); false when none is
+     void draw(int window_width, int window_height, const Values &values, Picture &out);
+-    // The player layout: the settings menu of a standalone game, drawn in the look of the game's own windows (a dark see-through box,
+-    // white text with a shadow, a pointer before the chosen line) instead of the developer's quick menu
++    // The player layout shows standalone settings in three tabs.
+     void set_player(bool on) { player_ = on; }
+     bool player() const { return player_; }
+     // A small panel with one line of text at the top of the window (for a few seconds after the menu is closed: "Saved", "Loaded")
+@@ -94,6 +95,7 @@ private:
+     void draw_keys(int window_width, int window_height, const Values &values, Picture &out);
+     void draw_player(int window_width, int window_height, const Values &values, Picture &out);
+     int rows_y_ = 0, footer_y_ = 0;
++    int player_tab_ = 0, tab_x_ = 0, tab_y_ = 0, tab_width_ = 0, tab_height_ = 0;
+     // where the last drawing put the entries, for the mouse
+     int entry_x_ = 0, entry_y_ = 0, entry_w_ = 0, entry_h_ = 0;
+ };
+diff --git a/host/window.cpp b/host/window.cpp
+index 04cd04f..1504a0c 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -1383,12 +1383,17 @@ bool is_menu_key(SDL_Scancode k) {
+ }
+ 
+ // the pointer in window pixels (events can be in the SDL renderer's logical units; the mouse state is not)
+-bool menu_pointer_select() {
++bool menu_pointer_select(bool click = false) {
+     int x = 0, y = 0, ww = 1, wh = 1, pw = 0, ph = 0;
+     SDL_GetMouseState(&x, &y);
+     SDL_GetWindowSize(g_window, &ww, &wh);
+     window_pixels(pw, ph);
+-    return g_menu.select_at(x * pw / std::max(ww, 1), y * ph / std::max(wh, 1));
++    const int px = x * pw / std::max(ww, 1), py = y * ph / std::max(wh, 1);
++    if (click && g_menu.select_tab_at(px, py)) {
++        menu_paint();
++        return false;
++    }
++    return g_menu.select_at(px, py);
+ }
+ 
+ // Keys, buttons and the mouse for the menu. True when the event was the menu's (while it is open every key and button is).
+@@ -1434,6 +1439,9 @@ bool menu_event(const SDL_Event &e) {
+         case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: move(1); break;
+         case SDL_SCANCODE_LEFT: case SDL_SCANCODE_A: side(-1); break;
+         case SDL_SCANCODE_RIGHT: case SDL_SCANCODE_D: side(1); break;
++        case SDL_SCANCODE_TAB:
++            if (!e.key.repeat && g_menu.switch_tab(e.key.keysym.mod & KMOD_SHIFT ? -1 : 1)) menu_paint();
++            break;
+         case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: case SDL_SCANCODE_SPACE:
+             if (!e.key.repeat) menu_command(g_menu.choose(), 1);
+             break;
+@@ -1464,6 +1472,8 @@ bool menu_event(const SDL_Event &e) {
+         case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(1); break;
+         case SDL_CONTROLLER_BUTTON_DPAD_LEFT: side(-1); break;
+         case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: side(1); break;
++        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: if (g_menu.switch_tab(-1)) menu_paint(); break;
++        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: if (g_menu.switch_tab(1)) menu_paint(); break;
+         case SDL_CONTROLLER_BUTTON_A: menu_command(g_menu.choose(), 1); break;  // Cross (the bottom button)
+         case SDL_CONTROLLER_BUTTON_B: back("Circle"); break;              // Circle (the right one)
+         case SDL_CONTROLLER_BUTTON_GUIDE: close_menu("the Guide button"); break;
+@@ -1485,7 +1495,7 @@ bool menu_event(const SDL_Event &e) {
+         if ((e.motion.xrel || e.motion.yrel) && menu_pointer_select()) menu_paint();  // only a pointer that moved (not one that the window moved under)
+         return true;
+     case SDL_MOUSEBUTTONDOWN:
+-        if (e.button.button == SDL_BUTTON_LEFT && menu_pointer_select()) menu_command(g_menu.choose(), 1);
++        if (e.button.button == SDL_BUTTON_LEFT && menu_pointer_select(true)) menu_command(g_menu.choose(), 1);
+         else if (e.button.button == SDL_BUTTON_RIGHT) back("the right mouse button");
+         return true;
+     case SDL_MOUSEBUTTONUP: return true;

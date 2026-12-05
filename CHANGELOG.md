@@ -4,6 +4,8 @@
 
 ### New
 
+- Mystics F1 overlay patch with clearer option names, separate Video and
+  Audio & Input tabs, and a Cheats tab for encounter and escape options.
 - Reproducible 1080p Blender study comparing hard edges, rounded geometry and
   procedural materials with modern lighting.
 - Start a locally installed Mystics build from the Build screen and watch

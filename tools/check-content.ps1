@@ -24,7 +24,7 @@ try {
             }
             continue
         }
-        if ($path -cne 'tools/render-hd-study.py' -and
+        if ($path -cnotin @('tools/render-hd-study.py', 'patches/mystics-f1-menu.patch', 'tests/MysticsMenuTests.cpp') -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"
         }
