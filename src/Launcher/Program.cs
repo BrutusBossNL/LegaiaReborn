@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -43,9 +44,13 @@ namespace LegaiaReborn
         readonly Label saveStatus = Caption("", Muted);
         readonly Label settingsStatus = Caption("", Muted);
         readonly TextBox iso = Box(false);
+        readonly TextBox builder = Box(false);
         readonly TextBox report = Box(true);
+        readonly Label buildStatus = Caption("Mystics builds from the ISO in its disc folder.", Gold);
+        readonly Timer logTimer = new Timer { Interval = 125 };
+        readonly ConcurrentQueue<string> pendingLog = new ConcurrentQueue<string>();
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Visible = false, Style = ProgressBarStyle.Marquee };
-        Button inspect, export, browse, load;
+        Button inspect, export, browse, load, startBuild, chooseBuilder;
         bool busy;
         bool trialOpen;
         string currentPage;
@@ -87,6 +92,13 @@ namespace LegaiaReborn
             try { store.ReadSettings(); }
             catch (Exception error) { settingsStatus.Text = error.Message; }
             iso.Text = store.IsoPath;
+            builder.Text = store.BuilderPath;
+            if (builder.Text.Length == 0)
+            {
+                string stagedBuilder = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    @"..\..\local\providers\mystics-v0.1.2\source\Mystics-windows"));
+                if (File.Exists(Path.Combine(stagedBuilder, BuildMonitor.ScriptName))) builder.Text = stagedBuilder;
+            }
             pages.Add("Settings", SettingsPage());
             foreach (string name in new[] { "Play", "Build", "Saves", "Settings" })
             {
@@ -106,6 +118,7 @@ namespace LegaiaReborn
             trial.StateChanged += delegate { RefreshTrialStatus(); };
             Deactivate += delegate { trial.ClearInput(); padDirection = Direction.None; };
             padTimer.Tick += delegate { PollController(); };
+            logTimer.Tick += delegate { FlushBuildLog(); };
             FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
                 if (!busy) return;
@@ -162,7 +175,7 @@ namespace LegaiaReborn
 
         Control PlayPage()
         {
-            var page = Page("Play", "Legaia 2 native build: unavailable", 52, 94, 0);
+            var page = Page("Play", "Open a completed Mystics build from its output folder.", 52, 94, 0);
             var play = ActionButton("Play runtime trial", delegate { OpenTrial(false); });
             play.BackColor = Gold;
             play.ForeColor = Canvas;
@@ -174,7 +187,7 @@ namespace LegaiaReborn
 
         Control BuildPage()
         {
-            var page = Page("Build", "Prepare local PS2 build input from your disc image.", 38, 35, 54, 43, 0, 22);
+            var page = Page("Build", "Inspect your PS2 disc or run the local Mystics build.", 31, 31, 51, 30, 31, 51, 36, 0, 20);
             page.Controls.Add(Caption("Disc image (.iso)", TextColor), 0, 2);
             iso.AccessibleName = "Disc image path";
             page.Controls.Add(iso, 0, 3);
@@ -182,11 +195,20 @@ namespace LegaiaReborn
             inspect = ActionButton("Inspect ISO", delegate { ProcessIso(false); });
             export = ActionButton("Prepare build input", delegate { ProcessIso(true); });
             page.Controls.Add(Actions(browse, inspect, export), 0, 4);
-            page.Controls.Add(Caption("Boot ELF export available  ·  Native translation and linking pending", Gold), 0, 5);
-            report.Text = "Select a local ISO to inspect it or prepare boot.elf and its hash manifest.";
-            report.AccessibleName = "Build result";
-            page.Controls.Add(report, 0, 6);
-            page.Controls.Add(progress, 0, 7);
+            page.Controls.Add(Caption("Mystics source folder", TextColor), 0, 5);
+            builder.ReadOnly = true;
+            builder.AccessibleName = "Mystics source folder";
+            page.Controls.Add(builder, 0, 6);
+            chooseBuilder = ActionButton("Choose Mystics folder", ChooseBuilder);
+            startBuild = ActionButton("Start Mystics build", StartBuild);
+            startBuild.BackColor = Gold;
+            startBuild.ForeColor = Canvas;
+            page.Controls.Add(Actions(chooseBuilder, startBuild), 0, 7);
+            page.Controls.Add(buildStatus, 0, 8);
+            report.Text = "The build can install Windows build tools through WinGet. Build output appears here.";
+            report.AccessibleName = "Build log";
+            page.Controls.Add(report, 0, 9);
+            page.Controls.Add(progress, 0, 10);
             return page;
         }
 
@@ -271,12 +293,97 @@ namespace LegaiaReborn
         {
             busy = value;
             inspect.Enabled = export.Enabled = browse.Enabled = iso.Enabled = !value;
+            startBuild.Enabled = chooseBuilder.Enabled = !value;
             progress.Visible = value;
+        }
+
+        void ChooseBuilder()
+        {
+            using (var dialog = new FolderBrowserDialog
+            {
+                Description = "Select the extracted Mystics folder containing build-windows.bat.",
+                SelectedPath = builder.Text,
+                ShowNewFolderButton = false
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (!File.Exists(Path.Combine(dialog.SelectedPath, BuildMonitor.ScriptName)))
+                {
+                    buildStatus.Text = "Select the folder containing " + BuildMonitor.ScriptName + ".";
+                    return;
+                }
+                builder.Text = dialog.SelectedPath;
+                store.BuilderPath = builder.Text;
+                store.IsoPath = iso.Text.Trim();
+                try { store.SaveSettings(); buildStatus.Text = "Mystics builds from the ISO in its disc folder."; }
+                catch (Exception error) { buildStatus.Text = "Folder set for this session. " + error.Message; }
+            }
+        }
+
+        async void StartBuild()
+        {
+            if (busy) return;
+            string directory = builder.Text;
+            if (directory.Length == 0 || !File.Exists(Path.Combine(directory, BuildMonitor.ScriptName)))
+            {
+                buildStatus.Text = "Choose the extracted Mystics source folder first.";
+                return;
+            }
+            string logPath = Path.Combine(store.Root, "logs", "mystics-build.log");
+            string executable = Path.Combine(directory, "Legaia2.exe");
+            SetBusy(true);
+            buildStatus.Text = "Mystics build running…";
+            report.Text = "Build log: " + logPath + "\r\n\r\n";
+            logTimer.Start();
+            string result;
+            try
+            {
+                int exitCode = await Task.Run(delegate
+                {
+                    string disc = Path.Combine(directory, "disc");
+                    if (!Directory.Exists(disc) || Directory.GetFiles(disc, "*.iso").Length == 0)
+                        throw new IOException("Place your ISO in the Mystics disc folder first.");
+                    return BuildMonitor.Run(directory, logPath, QueueBuildLine);
+                });
+                if (exitCode != 0) result = "Build failed with exit code " + exitCode + ".";
+                else if (!File.Exists(executable)) result = "Build returned success, but Legaia2.exe is missing.";
+                else result = "Build complete. Windows executable: " + executable;
+            }
+            catch (Exception error) { result = error.Message; }
+            finally
+            {
+                logTimer.Stop();
+                FlushBuildLog();
+                SetBusy(false);
+            }
+            buildStatus.Text = result;
+            report.AppendText("\r\n" + result + "\r\n");
+        }
+
+        void QueueBuildLine(string line)
+        {
+            pendingLog.Enqueue(line.Length > 4096 ? line.Substring(0, 4096) : line);
+            string discarded;
+            while (pendingLog.Count > 250) pendingLog.TryDequeue(out discarded);
+        }
+
+        void FlushBuildLog()
+        {
+            var batch = new System.Text.StringBuilder();
+            string line;
+            while (pendingLog.TryDequeue(out line)) batch.Append(line).Append("\r\n");
+            if (batch.Length == 0) return;
+            const int limit = 64000;
+            if (batch.Length > limit) batch.Remove(0, batch.Length - limit);
+            int excess = report.TextLength + batch.Length - limit;
+            if (excess > 0) { report.Select(0, excess); report.SelectedText = ""; }
+            report.AppendText(batch.ToString());
         }
 
         void SaveSettings()
         {
             store.IsoPath = iso.Text.Trim();
+            store.BuilderPath = builder.Text;
             try { store.SaveSettings(); settingsStatus.Text = "Settings saved."; }
             catch (Exception error) { settingsStatus.Text = error.Message; }
         }
@@ -342,7 +449,7 @@ namespace LegaiaReborn
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { padTimer.Dispose(); gamepad.Dispose(); }
+            if (disposing) { padTimer.Dispose(); logTimer.Dispose(); gamepad.Dispose(); }
             base.Dispose(disposing);
             if (disposing && windowIcon != null) windowIcon.Dispose();
         }

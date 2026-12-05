@@ -9,9 +9,10 @@ recompilation of **Legaia 2: Duel Saga** for PlayStation 2.
 Launcher executable: **LegaiaReborn.exe**.
 
 **Current milestone: a playable Windows runtime trial with an original map.**
-The PS2 game build remains pending. The C# launcher inspects a user-selected
+The C# launcher inspects a user-selected
 ISO9660 disc, hashes it locally, and validates its BOOT2 ELF32 MIPS metadata.
-**Build** can export that ELF and its hash manifest for local analysis.
+**Build** can export that ELF and its hash manifest for local analysis. It can
+also run an existing local Mystics source build and show its output as it runs.
 An image hash identifies an input; it does not yet verify a supported game revision.
 
 ## Build and run on Windows
@@ -66,7 +67,7 @@ linking -> gameplay validation. Disc inspection is available. The build tools
 also translate an original R5900 arithmetic fixture into C++ and compile it
 to a native Windows executable. See the [build guide](docs/BUILDING.md).
 PS2Recomp is the leading experimental candidate, not an integrated dependency.
-No engine can currently be selected or built by this launcher. A complete port
+The Mystics build runs as a separate external process. A complete port
 needs game-specific EE, IOP, VU, GS, audio, input and filesystem integration.
 
 See [research](docs/RESEARCH.md), [architecture](docs/ARCHITECTURE.md),

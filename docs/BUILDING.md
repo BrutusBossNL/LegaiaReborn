@@ -61,10 +61,16 @@ in **Settings**. The build area displays the result and output location.
 
 [Mystics v0.1.2](https://github.com/WeAreTommyBruh/Mystics/releases/tag/v0.1.2)
 provides a separate Windows build from an owned USA `SLUS-20414` disc image.
-Extract its Windows source package, place the ISO in its `disc` folder, and
-run the provided `build-windows.bat`. The batch file can install build tools
-with WinGet. Upon successful completion, open the resulting `Legaia2.exe`
-in the Mystics directory. Translation output is logged in
+Extract its Windows source package and place the ISO in its `disc` folder.
+In **Build**, select that directory under **Mystics source folder** and select
+**Start Mystics build**. A staged v0.1.2 folder from this workspace is detected
+automatically. The launcher shows standard output and errors as they arrive.
+It stores the latest full log in `logs/mystics-build.log` under the local data
+folder shown in Settings. The progress bar is indeterminate.
+
+The batch file can install build tools with WinGet. Upon successful completion,
+open the resulting `Legaia2.exe` in the Mystics directory. The supplied
+`build-windows.bat` can also be started separately. Translation output is logged in
 `analysis/port-latest.log` when the build reaches that stage. Mystics is
 experimental and its author reports Windows executable testing under Wine.
 Keep its ISO and build artifacts local.

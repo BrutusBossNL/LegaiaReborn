@@ -53,3 +53,7 @@ directly. PS2 translation, boot and gameplay acceptance are pending.
   `v0 = 43`, the expected return address, and three instructions charged.
   The provider compiled with three upstream initializer warnings. The
   test verifies one return with a delay slot, without the full PS2 runtime.
+- The Windows build monitor passed a synthetic script test for live output,
+  stderr, log persistence, exit codes, and retry. A separate offscreen UI
+  smoke test exercised Start Mystics build, the progress indicator, and
+  a successful result using a mock build. No game build was run.

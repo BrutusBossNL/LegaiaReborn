@@ -17,15 +17,16 @@ $icon = Join-Path $diagnostics 'LegaiaReborn.ico'
 $core = Join-Path $root 'src\Core\DiscInspector.cs'
 $trial = Join-Path $root 'src\Core\RuntimeTrial.cs'
 $gamepad = Join-Path $root 'src\Launcher\GamepadInput.cs'
+$monitor = Join-Path $root 'src\Launcher\BuildMonitor.cs'
 $candidate = Join-Path $diagnostics 'LegaiaReborn.next.exe'
 try {
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$icon,LegaiaReborn.icon.ico" "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs') (Join-Path $root 'src\Launcher\LauncherStore.cs')
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/resource:$icon,LegaiaReborn.icon.ico" "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $trial $gamepad $monitor (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\TrialPanel.cs') (Join-Path $root 'src\Launcher\LauncherStore.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed.' }
     & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$diagnostics\LegaiaInspect.exe" $core (Join-Path $root 'tools\Inspect.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Inspector compilation failed.' }
     & (Join-Path $PSScriptRoot 'install-controllers.ps1')
     if ($Test) {
-        & $compiler /nologo /target:exe /platform:x64 "/out:$diagnostics\LegaiaTests.exe" $core $trial $gamepad (Join-Path $root 'tests\DiscInspectorTests.cs') (Join-Path $root 'tests\RuntimeTrialTests.cs') (Join-Path $root 'tests\GamepadTests.cs')
+        & $compiler /nologo /target:exe /platform:x64 "/out:$diagnostics\LegaiaTests.exe" $core $trial $gamepad $monitor (Join-Path $root 'tests\DiscInspectorTests.cs') (Join-Path $root 'tests\RuntimeTrialTests.cs') (Join-Path $root 'tests\GamepadTests.cs') (Join-Path $root 'tests\BuildMonitorTests.cs')
         if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
         & (Join-Path $diagnostics 'LegaiaTests.exe') $out
         if ($LASTEXITCODE -ne 0) { throw 'Synthetic tests failed.' }

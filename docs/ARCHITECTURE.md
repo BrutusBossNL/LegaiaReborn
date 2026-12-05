@@ -12,7 +12,8 @@
 
 The Build screen inspects the ISO or exports its boot ELF and manifest in a
 worker task. It creates a separate input directory per export. The CLI exposes
-the same capability. Native translation and linking remain pending.
+the same capability. The launcher can also monitor Mystics as a separate
+process. It streams stdout and stderr into a bounded UI view and a local log.
 ISO reads are bounded. The root directory is capped at 4 MiB, SYSTEM.CNF
 at 64 KiB, and the boot ELF at 64 MiB. Subdirectories, multi-extent files and
 interleaved files are rejected. Only the boot ELF's metadata is interpreted.

@@ -11,6 +11,7 @@ namespace LegaiaReborn
         public string SavePath { get { return Path.Combine(Root, "trial.sav"); } }
         string SettingsPath { get { return Path.Combine(Root, "settings.txt"); } }
         public string IsoPath = "";
+        public string BuilderPath = "";
         public bool ControllerEnabled = true;
 
         public LauncherStore() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LegaiaReborn", "local"))
@@ -22,14 +23,17 @@ namespace LegaiaReborn
         public void ReadSettings()
         {
             if (!File.Exists(SettingsPath)) return;
-            string[] fields = ReadSmall(SettingsPath, 65536).Split(new[] {'\n'}, 3);
-            if (fields.Length != 3 || fields[0] != "launcher-1" || (fields[1] != "1" && fields[1] != "0"))
+            string[] fields = ReadSmall(SettingsPath, 65536).Split('\n');
+            bool legacy = fields.Length == 3 && fields[0] == "launcher-1";
+            bool current = fields.Length == 4 && fields[0] == "launcher-2";
+            if ((!legacy && !current) || (fields[1] != "1" && fields[1] != "0"))
                 throw new InvalidDataException("Launcher settings are invalid.");
             ControllerEnabled = fields[1] == "1";
             IsoPath = fields[2];
+            if (current) BuilderPath = fields[3];
         }
 
-        public void SaveSettings() { Write(SettingsPath, "launcher-1\n" + (ControllerEnabled ? "1" : "0") + "\n" + IsoPath); }
+        public void SaveSettings() { Write(SettingsPath, "launcher-2\n" + (ControllerEnabled ? "1" : "0") + "\n" + IsoPath + "\n" + BuilderPath); }
         public void SaveTrial(string value) { Write(SavePath, value); }
         public string LoadTrial() { return ReadSmall(SavePath, 256); }
 

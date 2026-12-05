@@ -4,6 +4,8 @@
 
 ### New
 
+- Start a locally installed Mystics build from the Build screen and watch
+  its console output and result. The launcher saves the complete latest log.
 - Windows validation script for the external `eerecomp` translator using an
   original ELF and a native check of its translated return and delay slot.
 - Windows launcher with a branded sidebar, Play, Build, Saves and Settings.

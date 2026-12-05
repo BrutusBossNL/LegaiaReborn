@@ -71,6 +71,7 @@ static class DiscInspectorTests
             CheckBootExport();
             RuntimeTrialTests.Run();
             GamepadTests.Run(args.Length == 0 ? null : args[0]);
+            BuildMonitorTests.Run();
             return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }

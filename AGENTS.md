@@ -27,8 +27,8 @@ Read README.md, docs/ROADMAP.md and docs/RESEARCH.md before engine work.
 ## Implementation
 
 - Use English for source, comments, documentation and commits.
-- Windows is the initial target. C# hosts the launcher; C++ is the proposed
-  translation/runtime target. No backend has yet been integrated or pinned.
+- Windows is the initial target. C# hosts the launcher and can monitor the
+  separate local Mystics build. The project includes no game runtime backend.
 - Never represent ISO inspection, translation or linking as a playable build.
   Display missing phases explicitly; do not silently substitute an emulator.
 - Keep one main window. Keep I/O off the UI thread, marshal UI changes safely,
