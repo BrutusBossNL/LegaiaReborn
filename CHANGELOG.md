@@ -4,6 +4,8 @@
 
 ### New
 
+- Reproducible 1080p Blender study comparing hard edges, rounded geometry and
+  procedural materials with modern lighting.
 - Start a locally installed Mystics build from the Build screen and watch
   its console output and result. The launcher saves the complete latest log.
 - Windows validation script for the external `eerecomp` translator using an

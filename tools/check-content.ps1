@@ -24,7 +24,8 @@ try {
             }
             continue
         }
-        if ($path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
+        if ($path -cne 'tools/render-hd-study.py' -and
+            $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"
         }
         $bytes = [IO.File]::ReadAllBytes((Join-Path $root $path))
