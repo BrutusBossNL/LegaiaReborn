@@ -16,7 +16,8 @@ static class GraphicsProfileTests
         File.WriteAllLines("launch.txt", new[] {
             Environment.GetEnvironmentVariable("PS2_SCALE"),
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDES"),
-            Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDE_DIR")
+            Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDE_DIR"),
+            Environment.GetEnvironmentVariable("PS2_GS_SHADER")
         });
         return 0;
     }
@@ -45,21 +46,25 @@ static class GraphicsProfileTests
             VerifyLaunch(root, settings, index, store.Profile, "1", "0", "640x480", "4:3", "crisp", "0");
 
             File.WriteAllText(index, "");
+            File.WriteAllText(Path.Combine(root, TerrainDetail.Filename), "Synthetic shader file");
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2");
+            VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", false);
+            VerifyLaunch(root, settings, index, GraphicsProfile.Original, "1", "0", "640x480", "4:3", "crisp", "0");
             Console.WriteLine("PASS graphics profile migration, persistence and child process configuration");
         }
         finally { Directory.Delete(root, true); }
     }
 
     static void VerifyLaunch(string root, string settings, string index, string profile,
-        string scale, string texture, string resolution, string aspect, string filter, string text)
+        string scale, string texture, string resolution, string aspect, string filter, string text, bool terrainEnabled = true)
     {
-        using (var child = MysticsLaunch.Start(root, index, profile))
+        using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled))
         {
             Check(child.WaitForExit(10000) && child.ExitCode == 0, "The synthetic game failed to start.");
         }
         string[] env = File.ReadAllLines(Path.Combine(root, "launch.txt"));
-        Check(env.Length == 3 && env[0] == scale && env[1] == texture && env[2] == "0",
+        string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, TerrainDetail.Filename);
+        Check(env.Length == 4 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader,
             "The synthetic game received the wrong environment.");
         string ini = File.ReadAllText(settings);
         Check(ini.StartsWith(OtherSettings, StringComparison.Ordinal) &&

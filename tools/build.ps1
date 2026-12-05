@@ -18,16 +18,18 @@ $core = Join-Path $root 'src\Core\DiscInspector.cs'
 $monitor = Join-Path $root 'src\Launcher\BuildMonitor.cs'
 $install = Join-Path $root 'src\Launcher\BuildInstallation.cs'
 $graphics = Join-Path $root 'src\Launcher\GraphicsProfile.cs'
+$terrain = Join-Path $root 'src\Launcher\TerrainDetail.cs'
+$terrainShader = "/resource:$root\src\Launcher\TerrainDetail.wgsl,LegaiaReborn.TerrainDetail.wgsl"
 $store = Join-Path $root 'src\Launcher\LauncherStore.cs'
 $play = Join-Path $root 'src\Launcher\MysticsLaunch.cs'
 $candidate = Join-Path $diagnostics 'LegaiaReborn.next.exe'
 try {
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/resource:$icon,LegaiaReborn.icon.ico" "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $core $monitor $install $graphics $store $play (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\UpdateCatalog.cs')
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/out:$candidate" "/win32icon:$icon" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/resource:$icon,LegaiaReborn.icon.ico" "/resource:$root\assets\branding\logo.png,LegaiaReborn.logo.png" $terrainShader $core $monitor $install $graphics $terrain $store $play (Join-Path $root 'src\Launcher\Program.cs') (Join-Path $root 'src\Launcher\UpdateCatalog.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Launcher compilation failed.' }
     & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$diagnostics\LegaiaInspect.exe" $core (Join-Path $root 'tools\Inspect.cs')
     if ($LASTEXITCODE -ne 0) { throw 'Inspector compilation failed.' }
     if ($Test) {
-        & $compiler /nologo /target:exe /platform:x64 "/out:$diagnostics\LegaiaTests.exe" $core $monitor $install $graphics $store $play (Join-Path $root 'tests\DiscInspectorTests.cs') (Join-Path $root 'tests\BuildMonitorTests.cs') (Join-Path $root 'tests\GraphicsProfileTests.cs') (Join-Path $root 'tests\BuildInstallationTests.cs')
+        & $compiler /nologo /target:exe /platform:x64 "/out:$diagnostics\LegaiaTests.exe" $terrainShader $core $monitor $install $graphics $terrain $store $play (Join-Path $root 'tests\DiscInspectorTests.cs') (Join-Path $root 'tests\BuildMonitorTests.cs') (Join-Path $root 'tests\GraphicsProfileTests.cs') (Join-Path $root 'tests\BuildInstallationTests.cs')
         if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
         & (Join-Path $diagnostics 'LegaiaTests.exe')
         if ($LASTEXITCODE -ne 0) { throw 'Synthetic tests failed.' }

@@ -34,6 +34,8 @@ for 1920 × 1080 widescreen output, edge smoothing and sharper menus, or
 **Original** for 640 × 480 at 4:3 with native render scale. The launcher applies
 the selected graphics settings each time you press **Play**. Full HD uses
 the existing game models and supports an optional compatible texture index.
+Compatible Mystics GPU builds also support procedural
+[terrain detail](docs/TERRAIN_DETAIL.md) with a toggle under **Mods**.
 Original pauses texture overrides while keeping your chosen pack for when
 you return to Full HD. Both profiles share the saves of the active build.
 Mystics handles controller input in the game.

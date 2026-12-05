@@ -15,6 +15,7 @@ namespace LegaiaReborn
         public string Channel = "Experimental";
         public string TextureIndex = "";
         public string Profile = GraphicsProfile.FullHd;
+        public bool TerrainEnabled = true;
         public readonly List<string> Installations = new List<string>();
         public string ActiveInstallation = "";
         public bool HasBuildLibrary { get; private set; }
@@ -41,7 +42,8 @@ namespace LegaiaReborn
         {
             if (!File.Exists(SettingsPath)) return;
             string[] fields = ReadSmall(SettingsPath, 65536).Split('\n');
-            bool v5 = fields.Length >= 7 && fields[0] == "launcher-5";
+            bool v6 = fields.Length >= 8 && fields[0] == "launcher-6";
+            bool v5 = v6 || (fields.Length >= 7 && fields[0] == "launcher-5");
             bool v4 = v5 || (fields.Length == 6 && fields[0] == "launcher-4");
             if (v4 || (fields.Length == 5 && fields[0] == "launcher-3"))
             {
@@ -52,9 +54,11 @@ namespace LegaiaReborn
                 Profile = v4 && fields[5] == GraphicsProfile.Original ? GraphicsProfile.Original : GraphicsProfile.FullHd;
                 if (v5)
                 {
+                    TerrainEnabled = !v6 || fields[6] != "off";
+                    int activeField = v6 ? 7 : 6;
                     Installations.Clear();
-                    for (int i = 7; i < fields.Length; i++) AddInstallation(fields[i]);
-                    int active = FindInstallation(fields[6]);
+                    for (int i = activeField + 1; i < fields.Length; i++) AddInstallation(fields[i]);
+                    int active = FindInstallation(fields[activeField]);
                     ActiveInstallation = active < 0 ? "" : Installations[active];
                 }
             }
@@ -89,7 +93,8 @@ namespace LegaiaReborn
         public void SaveSettings()
         {
             string contents = String.Join("\n", new[] {
-                "launcher-5", IsoPath, BuilderPath, Channel, TextureIndex, Profile, ActiveInstallation
+                "launcher-6", IsoPath, BuilderPath, Channel, TextureIndex, Profile,
+                TerrainEnabled ? "on" : "off", ActiveInstallation
             });
             if (Installations.Count != 0) contents += "\n" + String.Join("\n", Installations);
             if (Encoding.UTF8.GetByteCount(contents) > 65536) throw new IOException("Launcher preferences exceed their size limit.");

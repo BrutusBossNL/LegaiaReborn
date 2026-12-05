@@ -74,6 +74,7 @@ namespace LegaiaReborn
                 Directory.CreateDirectory(notices);
                 foreach (string file in Notices)
                     CopyIfPresent(Path.Combine(source, "LICENSES"), notices, file);
+                TerrainDetail.Prepare(source, staging);
 
                 string userdata = Path.Combine(staging, "userdata");
                 Directory.CreateDirectory(userdata);

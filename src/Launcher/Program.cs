@@ -29,7 +29,7 @@ namespace LegaiaReborn
                 {
                     if (!LauncherStore.IsManaged) throw new InvalidOperationException("This mode requires RecompLauncher.");
                     store.ReadSettings();
-                    using (var game = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile))
+                    using (var game = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled))
                     {
                         game.WaitForExit();
                         return game.ExitCode;
@@ -64,6 +64,8 @@ namespace LegaiaReborn
         readonly Label settingsStatus = Caption("", Muted);
         readonly Label modsStatus = Caption("", Muted);
         readonly Label textureStatus = Caption("", Muted);
+        readonly CheckBox terrainDetail = new CheckBox { Text = "Terrain detail (supported GPU builds)", Dock = DockStyle.Fill,
+            ForeColor = TextColor, BackColor = Canvas, Margin = Padding.Empty };
         readonly Label updatesStatus = Caption("", Muted);
         readonly ComboBox channel = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
         readonly TextBox iso = Box(false);
@@ -302,16 +304,30 @@ namespace LegaiaReborn
 
         Control ModsPage()
         {
-            var page = Page("Mods", "Choose how Legaia 2 looks the next time it starts.", 30, 55, 62, 30, 55, 80, 0);
+            var page = Page("Mods", "Choose how Legaia 2 looks the next time it starts.", 30, 55, 42, 42, 30, 55, 80, 0);
             page.Controls.Add(Caption("Built-in graphics presets", TextColor), 0, 2);
             fullHd = ActionButton("Full HD (Default)", delegate { SelectGraphics(GraphicsProfile.FullHd); });
             originalGraphics = ActionButton("Original", delegate { SelectGraphics(GraphicsProfile.Original); });
             page.Controls.Add(Actions(fullHd, originalGraphics), 0, 3);
             page.Controls.Add(modsStatus, 0, 4);
-            page.Controls.Add(Caption("Optional HD texture pack", TextColor), 0, 5);
+            terrainDetail.Checked = store.TerrainEnabled;
+            terrainDetail.CheckedChanged += delegate
+            {
+                if (store.TerrainEnabled == terrainDetail.Checked) return;
+                store.TerrainEnabled = terrainDetail.Checked;
+                try { PersistSettings(); }
+                catch (Exception error)
+                {
+                    store.TerrainEnabled = !terrainDetail.Checked;
+                    terrainDetail.Checked = store.TerrainEnabled;
+                    modsStatus.Text = error.Message;
+                }
+            };
+            page.Controls.Add(terrainDetail, 0, 5);
+            page.Controls.Add(Caption("Optional HD texture pack", TextColor), 0, 6);
             chooseTexture = ActionButton("Choose texture index", ChooseTextureIndex);
-            page.Controls.Add(Actions(chooseTexture, ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 6);
-            page.Controls.Add(textureStatus, 0, 7);
+            page.Controls.Add(Actions(chooseTexture, ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 7);
+            page.Controls.Add(textureStatus, 0, 8);
             return page;
         }
 
@@ -648,7 +664,7 @@ namespace LegaiaReborn
             if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
             try
             {
-                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile)) { }
+                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled)) { }
                 playStatus.Text = "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics.";
             }
             catch (Exception error) { playStatus.Text = error.Message; }
@@ -683,6 +699,7 @@ namespace LegaiaReborn
             originalGraphics.BackColor = original ? Gold : Surface;
             originalGraphics.ForeColor = original ? Canvas : TextColor;
             chooseTexture.Enabled = !original;
+            terrainDetail.Enabled = !original;
             modsStatus.Text = original ? "640 x 480, 4:3, original sampling and textures." :
                 "1920 x 1080 output, widescreen, smoother edges, and sharper text.";
             textureStatus.Text = original ? "Texture overrides are paused in Original." :
