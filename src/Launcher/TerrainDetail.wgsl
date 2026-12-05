@@ -33,13 +33,31 @@ fn reborn_earth(uv: vec2<f32>) -> f32 {
     return mix(top, bottom, w.y);
 }
 
+fn reborn_stone(uv: vec2<f32>) -> f32 {
+    let layers = reborn_earth(uv * 0.63);
+    let pores = reborn_earth(uv * 1.65 + vec2<f32>(17.0, 7.0));
+    return mix(layers, pores, 0.29);
+}
+
+fn reborn_fiber(uv: vec2<f32>) -> f32 {
+    let skew = vec2<f32>(uv.x + uv.y * 0.28, uv.y - uv.x * 0.28);
+    let threads = abs(fract(skew * vec2<f32>(0.54, 0.41)) * 2.0 - vec2<f32>(1.0));
+    let over = fract(dot(floor(skew * vec2<f32>(0.54, 0.41)), vec2<f32>(0.5))) < 0.25;
+    return mix(threads.x, threads.y, select(0.35, 0.65, over)) * 0.63 + reborn_earth(uv * 0.55) * 0.37;
+}
+
 fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f32 {
     let c = unpack4(texel).rgb / 255.0;
     let green = smoothstep(-0.02, 0.035, c.g - c.r) * smoothstep(0.018, 0.075, c.g - c.b);
     let earth = smoothstep(0.015, 0.07, c.r - c.g) *
                 smoothstep(0.024, 0.14, c.g - c.b) *
                 (1.0 - smoothstep(0.17, 0.34, c.r - c.g));
-    let detail = max(green, earth) * smoothstep(0.055, 0.22, max(c.r, max(c.g, c.b)));
+    let hi = max(c.r, max(c.g, c.b));
+    let range = hi - min(c.r, min(c.g, c.b));
+    let stone = 0.65 * (1.0 - smoothstep(0.055, 0.21, range)) * (1.0 - smoothstep(0.63, 0.86, hi));
+    let fiber = 0.55 * smoothstep(0.09, 0.24, abs(c.b - c.r)) * smoothstep(0.06, 0.17, range) *
+                (1.0 - smoothstep(0.55, 0.82, hi));
+    let detail = max(max(green, earth), max(stone, fiber)) * smoothstep(0.055, 0.22, hi);
     if (detail <= 0.0) {
         return 1.0;
     }
@@ -49,12 +67,18 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>) -> f3
     let offset = vec2<f32>(0.38, -0.29);
     var relief: f32;
     var height: f32;
-    if (green > earth) {
+    if (green >= max(earth, max(stone, fiber))) {
         height = reborn_grass(uv);
         relief = height - reborn_grass(uv + offset);
-    } else {
+    } else if (earth >= max(stone, fiber)) {
         height = reborn_earth(uv);
         relief = height - reborn_earth(uv + offset);
+    } else if (stone >= fiber) {
+        height = reborn_stone(uv);
+        relief = height - reborn_stone(uv + offset);
+    } else {
+        height = reborn_fiber(uv);
+        relief = height - reborn_fiber(uv + offset);
     }
     let light = clamp(dot(vertex_light, vec3<f32>(0.213, 0.715, 0.072)) / 128.0, 0.0, 1.0);
     let fade = 1.0 - smoothstep(0.38, 1.15, reborn_terrain_footprint);

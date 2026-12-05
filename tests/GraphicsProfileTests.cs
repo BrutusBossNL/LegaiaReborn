@@ -17,7 +17,8 @@ static class GraphicsProfileTests
             Environment.GetEnvironmentVariable("PS2_SCALE"),
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDES"),
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDE_DIR"),
-            Environment.GetEnvironmentVariable("PS2_GS_SHADER")
+            Environment.GetEnvironmentVariable("PS2_GS_SHADER"),
+            Environment.GetEnvironmentVariable("PS2_BLIT_SHADER")
         });
         return 0;
     }
@@ -36,19 +37,24 @@ static class GraphicsProfileTests
             File.WriteAllText(Path.Combine(root, "settings.txt"), "launcher-3\nfixture.iso\nfixture-builder\nPreview\n" + index);
             var store = new LauncherStore(root);
             store.ReadSettings();
-            Check(store.Profile == GraphicsProfile.FullHd && store.TextureIndex == index && store.Channel == "Preview",
+            Check(store.Profile == GraphicsProfile.FullHd && store.TextureIndex == index &&
+                store.Channel == "Preview" && store.LightingEnabled,
                 "Existing settings did not migrate to Full HD.");
             store.Profile = GraphicsProfile.Original;
+            store.LightingEnabled = false;
             store.SaveSettings();
             store = new LauncherStore(root);
             store.ReadSettings();
-            Check(store.Profile == GraphicsProfile.Original && store.TextureIndex == index, "Original was not retained.");
+            Check(store.Profile == GraphicsProfile.Original && store.TextureIndex == index && !store.LightingEnabled,
+                "Original or the highlight preference was not retained.");
             VerifyLaunch(root, settings, index, store.Profile, "1", "0", "640x480", "4:3", "crisp", "0");
 
             File.WriteAllText(index, "");
             File.WriteAllText(Path.Combine(root, TerrainDetail.Filename), "Synthetic shader file");
+            File.WriteAllText(Path.Combine(root, SceneLighting.Filename), "Synthetic present shader file");
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2");
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", false);
+            VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", true, false);
             VerifyLaunch(root, settings, index, GraphicsProfile.Original, "1", "0", "640x480", "4:3", "crisp", "0");
             Console.WriteLine("PASS graphics profile migration, persistence and child process configuration");
         }
@@ -56,15 +62,17 @@ static class GraphicsProfileTests
     }
 
     static void VerifyLaunch(string root, string settings, string index, string profile,
-        string scale, string texture, string resolution, string aspect, string filter, string text, bool terrainEnabled = true)
+        string scale, string texture, string resolution, string aspect, string filter, string text,
+        bool terrainEnabled = true, bool lightingEnabled = true)
     {
-        using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled))
+        using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled, lightingEnabled))
         {
             Check(child.WaitForExit(10000) && child.ExitCode == 0, "The synthetic game failed to start.");
         }
         string[] env = File.ReadAllLines(Path.Combine(root, "launch.txt"));
         string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, TerrainDetail.Filename);
-        Check(env.Length == 4 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader,
+        string present = profile == GraphicsProfile.Original || !lightingEnabled ? "" : Path.Combine(root, SceneLighting.Filename);
+        Check(env.Length == 5 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader && env[4] == present,
             "The synthetic game received the wrong environment.");
         string ini = File.ReadAllText(settings);
         Check(ini.StartsWith(OtherSettings, StringComparison.Ordinal) &&

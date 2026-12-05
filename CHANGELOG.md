@@ -4,6 +4,10 @@
 
 ### New
 
+- Expanded Full HD material detail for stone and fabric, and a separately
+  toggled colored-highlight glow on compatible Mystics GPU builds.
+- Original 3D arena study with textured stone, grass geometry, lamps and
+  exportable fighter anchors.
 - Full HD terrain detail uses an optional Mystics GPU shader with procedural
   grass patterns and near-surface lighting for earth tones.
 - Choose the Windows launcher installation folder in `LegaiaReborn-Installer.exe`.

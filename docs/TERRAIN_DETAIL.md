@@ -1,6 +1,6 @@
 # Full HD terrain detail
 
-The Windows launcher enables **Mods → Terrain detail** by default in Full HD.
+The Windows launcher enables **Mods → Enhanced materials** by default in Full HD.
 It can be disabled for a direct comparison at the same resolution. The change
 takes effect on the next launch. Original uses the built-in renderer.
 
@@ -12,6 +12,11 @@ preserves alpha and depth and fades detail as projected texels get smaller.
 The early pass selects material by color and draw state, so it can also affect
 similarly colored 3D surfaces. Sprites and flat triangles bypass the pass.
 The shader does not place 3D plants, add shadow casters or introduce scene lights.
+
+The second version adds high-frequency stone and fiber patterns for eligible
+muted and saturated textures, including eligible surfaces of existing models.
+It preserves the original mesh, UVs and draw order. See
+[modern graphics](MODERN_GRAPHICS.md) for the present pass and arena prototype.
 
 The effect uses Mystics v0.1.2's existing `PS2_GS_SHADER` GPU override. The
 launcher checks the SHA-256 of the UTF-8, LF-normalized original `gs.wgsl`,
@@ -31,7 +36,7 @@ the game transforms its geometry into GS draw commands. This requires
 title-specific terrain data, camera transforms and placement masks. See the
 [provider's explanation of the PS2 vector units](https://github.com/exoteric33/ps2-native-recomp#the-vector-units).
 
-## Local visual validation
+## Local visual validation of the first terrain pass
 
 The local Mystics v0.1.2 Windows build with the Reborn F1 patch rendered the
 same save state twice at a 4× internal scale on a GeForce RTX 2080 with an

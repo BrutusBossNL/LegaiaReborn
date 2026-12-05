@@ -24,7 +24,7 @@ try {
             }
             continue
         }
-        if ($path -cnotin @('src/Launcher/TerrainDetail.wgsl', 'tools/render-hd-study.py', 'tools/render-character-swap.py', 'patches/mystics-f1-menu.patch', 'tests/MysticsMenuTests.cpp') -and
+        if ($path -cnotin @('src/Launcher/TerrainDetail.wgsl', 'src/Launcher/SceneLighting.wgsl', 'tools/render-hd-study.py', 'tools/render-character-swap.py', 'tools/render-arena-study.py', 'patches/mystics-f1-menu.patch', 'tests/MysticsMenuTests.cpp') -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"
         }

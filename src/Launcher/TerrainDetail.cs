@@ -1,13 +1,11 @@
 using System;
-using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace LegaiaReborn
 {
     static class TerrainDetail
     {
-        public const string Filename = "legaiabuild-terrain-v1.wgsl";
+        public const string Filename = "legaiabuild-materials-v2.wgsl";
+        public const string LegacyFilename = "legaiabuild-terrain-v1.wgsl";
         const string ShaderHash = "903D3D213B71785954EDB95728DF3BCB99BB300A0AA6087A8CB827D9859E6E37";
         const string PlotAnchor = "fn plot(s: Setup,";
         const string TexelAnchor = "        let tr = i32(t & 0xFFu);";
@@ -17,17 +15,9 @@ namespace LegaiaReborn
 
         public static string Prepare(string source, string destination)
         {
-            string path = Path.Combine(source, @"ps2-native-recomp\runtime\src\gs\gpu\gs.wgsl");
-            if (!File.Exists(path) || new FileInfo(path).Length > 120000) return null;
-            string shader = File.ReadAllText(path).Replace("\r\n", "\n");
-            using (var sha = SHA256.Create())
-                if (BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(shader))).Replace("-", "") != ShaderHash)
-                    return null;
-
-            var assembly = typeof(TerrainDetail).Assembly;
-            using (var stream = assembly.GetManifestResourceStream("LegaiaReborn.TerrainDetail.wgsl"))
-            using (var reader = new StreamReader(stream))
-                shader = shader.Replace(PlotAnchor, reader.ReadToEnd().Replace("\r\n", "\n") + "\n" + PlotAnchor);
+            string shader = ShaderOverride.ReadPinned(source, "gs.wgsl", ShaderHash);
+            if (shader == null) return null;
+            shader = shader.Replace(PlotAnchor, ShaderOverride.ReadModule("TerrainDetail.wgsl") + "\n" + PlotAnchor);
 
             shader = shader.Replace(StartAnchor, StartAnchor + "\n    reborn_terrain_footprint = 2.0;");
             shader = shader.Replace(TriangleAnchor, TriangleAnchor + @"
@@ -69,17 +59,7 @@ namespace LegaiaReborn
 ");
             shader = shader.Insert(color, "    var reborn_gain = 1.0;\n");
 
-            string output = Path.Combine(destination, Filename);
-            if (File.Exists(output) && File.ReadAllText(output) == shader) return output;
-            string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temporary, shader, new UTF8Encoding(false));
-                if (File.Exists(output)) File.Replace(temporary, output, null);
-                else File.Move(temporary, output);
-            }
-            finally { File.Delete(temporary); }
-            return output;
+            return ShaderOverride.Write(destination, Filename, shader);
         }
     }
 }

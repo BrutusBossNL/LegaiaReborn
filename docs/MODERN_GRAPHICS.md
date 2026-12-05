@@ -1,0 +1,75 @@
+# Modern graphics and combat stages
+
+## Playable Full HD
+
+**Enhanced materials** expands the terrain shader with stone and woven surface
+patterns. It uses color, UVs and draw state to select eligible surfaces. This
+can also affect similarly colored objects. It keeps existing textures as the
+base color, retains their original silhouettes and fades small detail with
+distance. It works alongside compatible optional texture override packs.
+
+**Colored highlight glow** uses the finished picture to detect bright,
+saturated effects each frame. It adds a small colored halo around those pixels
+before the separate runtime overlay is drawn. In-game UI and prerecorded video
+can be part of the finished picture, so saturated highlights there can glow
+too. This screen-space post-process reads the composited color buffer. Both
+options default to on in Full HD, can be disabled independently, and take effect
+the next time the game starts.
+
+New Mystics v0.1.2 installs prepare both shaders automatically. The launcher
+also prepares them in a matching existing Mystics source folder. The original
+`blit.wgsl` must match normalized SHA-256
+`78239B17EC262CB1482714D57FC498E15254B4B5945BC16820C85859C9AF6E2E`
+before the original Reborn module is inserted. See the [runtime MIT license](../patches/Mystics-runtime-LICENSE.txt)
+and [archive pin](F1_MENU.md). Older standalone builds can continue using their
+prepared terrain shader. They need a matching source build to prepare the new
+effects. The legacy and software paths still run with their supported features.
+
+## Original arena prototype
+
+Windcut Arena is an original modeled combat-stage study. It includes a raised
+platform, rounded stone blocks, copper lamps and grass geometry. Three original
+tileable stone materials include base color and tangent-space normal maps.
+The GLB carries meshes, point lights and named fighter and camera-target
+anchors. The editable Blender scene also includes its studio lighting.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/render-arena-study.py -- local/arena-study
+```
+
+The generator verifies the GLB meshes, light data, anchors and normal-map
+exports. The Blender file and 1080p render are generated locally from original
+code. The arena currently runs as a standalone art asset. To attach it to a
+battle, the native renderer needs a way to identify the arena's background
+draws, obtain the combat camera and place the mesh in the same coordinate
+system as the combatants. The fight and original animation stay with the
+recompiled game. A baked background can be replaced by a newly authored 3D
+environment only when that connection has been made.
+
+## NVIDIA integration
+
+DLSS Super Resolution reconstructs resolution from inputs including motion
+vectors, depth and color. Ray Reconstruction requires lighting and material
+inputs in addition to temporal data. Those inputs need to come from a renderer
+that knows the scene, before the final presentation pass. See NVIDIA's
+[DLSS integration guide](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS.md)
+and [Ray Reconstruction guide](https://github.com/NVIDIA-RTX/Streamline/blob/main/docs/ProgrammingGuideDLSS_RR.md).
+
+RTX Remix hooks fixed-function DirectX 8 and 9 rendering. Mystics draws PS2
+GS commands through WebGPU on Vulkan or Direct3D 12. See the
+[RTX Remix compatibility guide](https://github.com/NVIDIAGameWorks/toolkit-remix/blob/main/docs/introduction/intro-compatibility.md)
+and [ps2-native-recomp renderer overview](https://github.com/exoteric33/ps2-native-recomp).
+The implemented material and highlight effects run on the existing GPU path
+and have no NVIDIA SDK requirement.
+
+## Local visual validation
+
+The local Windows build used Mystics v0.1.2 with the Reborn F1 patch and a
+GeForce RTX 2080. The Vulkan and Direct3D 12 runs both loaded the two shaders
+and drew the opening playable room at 4× internal scale. Two Vulkan captures
+from the same save point show the material change on the bed linen and some
+surrounding surfaces. The Vulkan presentation comparison at 1920 × 1080
+isolated the highlight pass over frames 3235–3245 of the opening cutscene.
+On frame 3240 it changed 81,850 of 2,073,600 pixels by up to 13 of 255 per
+channel. This test covers the opening area and cutscene. Combat scenes and
+long-session performance still require validation. Game captures stay local.
