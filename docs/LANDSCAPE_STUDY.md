@@ -19,6 +19,25 @@ albedo underneath the grass geometry. The generator provides procedural bare
 ground, stone and a meadow material without that argument. Neither version
 uses the game disc. The models and captures live in the ignored local folder.
 
+## Generate grass across multiple terrain meshes
+
+`scatter-terrain-foliage.py` accepts a terrain GLB and one or more exact
+material names. It evaluates mesh transforms and scatters folded 3D blades
+in world space. Placement is weighted by triangle area, with adjustable
+blades per square metre, slope limit, seed and maximum blade count. Roads
+can use a different material. The resulting GLB includes the input geometry
+and a separate grass mesh.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/scatter-terrain-foliage.py -- area.glb local/area-with-grass.glb --material Meadow --material Verge --density 48 --slope 38
+```
+
+In the synthetic multi-region validation, the generator exported 1,536
+blades across two transformed terrain meshes and skipped a dirt street and
+a steep grass-tagged cliff. This tool operates on existing GLB terrain
+inputs. Game-wide use still requires a runtime adapter to the game's
+terrain meshes, placement masks and camera.
+
 ImageGen prompt for `meadow-albedo.png`:
 
 > Generate an original photorealistic square PBR base-color game texture for rough village meadow ground. Perfectly top-down orthographic close view of about one meter of short irregular grass, fine thin blades curled in many directions, tightly interleaved olive, muted fresh green, dry straw, and scattered small patches of brown loam. Distributed across the whole square, natural clusters at mixed scales. Flat overcast illumination with no baked directional shadows, no highlights, no depth of field, no perspective, no large rocks, no flowers, no background, no text. Aim for a seamless tile across all four edges. This is independent original material art; no existing game assets or reference images.

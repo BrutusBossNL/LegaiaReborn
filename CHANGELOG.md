@@ -4,6 +4,10 @@
 
 ### New
 
+- Protect character skin tones from unwanted procedural terrain and cloth
+  relief in Full HD. Add a smooth model and skin-material study.
+- Scatter original 3D grass across multiple GLB terrain meshes using
+  authored material markers and slope filtering.
 - Irregular grass surface detail and coverage filtering for eligible text
   and icon sprites in compatible Full HD builds.
 - Original landscape study with individually modeled grass blades, raised

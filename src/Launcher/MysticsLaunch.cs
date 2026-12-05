@@ -35,7 +35,8 @@ namespace LegaiaReborn
             catch (IOException) { throw new IOException("Close the current Legaia 2 session before starting another graphics profile."); }
             if (terrainEnabled && !original)
                 ShaderOverride.Configure(start.EnvironmentVariables, "PS2_GS_SHADER", directory,
-                    TerrainDetail.Filename, TerrainDetail.Prepare, TerrainDetail.PreviousFilename, TerrainDetail.LegacyFilename);
+                    TerrainDetail.Filename, TerrainDetail.Prepare, TerrainDetail.PreviousFilename,
+                    TerrainDetail.EarlierFilename, TerrainDetail.LegacyFilename);
             if (lightingEnabled && !original)
                 ShaderOverride.Configure(start.EnvironmentVariables, "PS2_BLIT_SHADER", directory,
                     SceneLighting.Filename, SceneLighting.Prepare);

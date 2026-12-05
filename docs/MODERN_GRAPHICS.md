@@ -10,6 +10,10 @@ distance. It works alongside compatible optional texture override packs.
 The third pass adds irregular grass clumps in different directions and
 coverage filtering for eligible small, transparent indexed sprite edges.
 The [landscape study](LANDSCAPE_STUDY.md) uses authored 3D blades separately.
+The fourth pass protects likely skin tones before selecting the procedural
+relief, and limits the woven treatment to cool tones. The skin rule runs
+on all eligible draws regardless of scene. It also protects some similarly
+colored leather, paint and warm ground materials.
 
 **Colored highlight glow** uses the finished picture to detect bright,
 saturated effects each frame. It adds a small colored halo around those pixels

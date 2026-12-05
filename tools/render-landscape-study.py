@@ -12,6 +12,8 @@ import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
+from foliage_geometry import append_blade, blade_materials
+
 studio = importlib.import_module("render-hd-study")
 arena = importlib.import_module("render-arena-study")
 
@@ -86,24 +88,8 @@ def grass(materials, rng, stone_footprints):
                 continue
             if any((px - sx) ** 2 + (py - sy) ** 2 < sr * sr for sx, sy, sr in stone_footprints):
                 continue
-            angle = rng.uniform(0, math.tau)
-            dx, dy = math.cos(angle), math.sin(angle)
-            height = tuft_size * rng.uniform(0.092, 0.38)
-            lean = height * rng.uniform(0.17, 0.91)
-            width = rng.uniform(0.011, 0.037)
-            z = elevation(px, py) - 0.014
-            start = len(vertices)
-            color = rng.randrange(len(materials))
-            for t in (0.0, 0.29, 0.60, 0.83, 1.0):
-                qx, qy = px + dx * lean * t * t, py + dy * lean * t * t
-                qz = z + height * (t - t * t * 0.09)
-                w = width * max(0.045, (1.0 - t) ** 0.8) * 0.5
-                vertices.extend(((qx - dy * w, qy + dx * w, qz), (qx, qy, qz + w * 0.38),
-                                 (qx + dy * w, qy - dx * w, qz)))
-            for row in range(4):
-                k = start + row * 3
-                faces.extend(((k, k + 1, k + 4, k + 3), (k + 1, k + 2, k + 5, k + 4)))
-                colors.extend((color, color))
+            append_blade(vertices, faces, (px, py, elevation(px, py) - 0.014), rng, tuft_size)
+            colors.extend([rng.randrange(len(materials))] * 8)
     field = mesh_object("Grass blades with folded cross-sections", vertices, faces, materials)
     for face, color in zip(field.data.polygons, colors):
         face.material_index = color
@@ -152,9 +138,7 @@ def main(output, texture):
     rng = random.Random(227)
     soil = arena.stone_material("Dirt and gravel", (0.26, 0.165, 0.081), 652)
     rock = arena.stone_material("Partly buried fieldstones", (0.24, 0.27, 0.24), 291)
-    blades = [studio.material("Grass blade %d" % i, color, 0.82)
-              for i, color in enumerate(((0.10, 0.17, 0.038), (0.18, 0.28, 0.073),
-                                        (0.28, 0.34, 0.093), (0.42, 0.38, 0.135)))]
+    blades = blade_materials(studio.material)
     terrain(soil, meadow_material(texture))
     blade_count = grass(blades, rng, rocks(rock, rng))
 
