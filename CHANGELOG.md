@@ -4,6 +4,8 @@
 
 ### New
 
+- Blender rig proof using CC0 facial shapes and weights, with a shared
+  animation clip and separately verified material and model variants.
 - Protect character skin tones from unwanted procedural terrain and cloth
   relief in Full HD. Add a smooth model and skin-material study.
 - Scatter original 3D grass across multiple GLB terrain meshes using

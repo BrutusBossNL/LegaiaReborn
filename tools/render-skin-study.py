@@ -15,6 +15,11 @@ BASE_SHA256 = "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
 SKIN_SHA256 = "3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb"
 
 
+def world_position(position):
+    x, y, z = position
+    return Vector((x * 0.10, -z * 0.10, (y - 6.05) * 0.10))
+
+
 def read_bust(path):
     source = path.read_bytes()
     if hashlib.sha256(source).hexdigest() != BASE_SHA256:
@@ -40,17 +45,13 @@ def read_bust(path):
                 polygons.append(indices)
                 face_texcoords.append([texcoords[int(corner.split("/")[1]) - 1] for corner in fields[1:]])
 
-    def world(position):
-        x, y, z = position
-        return Vector((x * 0.10, -z * 0.10, (y - 6.05) * 0.10))
-
     used = sorted({index for face in polygons for index in face})
     remap = {index: number for number, index in enumerate(used)}
-    vertices = [world(positions[index]) for index in used]
+    vertices = [world_position(positions[index]) for index in used]
     return vertices, [[remap[i] for i in polygon] for polygon in polygons], face_texcoords, [
-        sum((world(positions[i]) for i in indices), Vector((0, 0, 0))) / len(indices)
+        sum((world_position(positions[i]) for i in indices), Vector((0, 0, 0))) / len(indices)
         for indices in eye_joints.values()
-    ]
+    ], remap, positions
 
 
 def skin(texture):
@@ -93,7 +94,7 @@ def main(source, output, texture):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
-    vertices, faces, texcoords, eyes = read_bust(source)
+    vertices, faces, texcoords, eyes, _, _ = read_bust(source)
     mesh = bpy.data.meshes.new("CC0 portrait surface")
     mesh.from_pydata(vertices, [], faces)
     mesh.update()

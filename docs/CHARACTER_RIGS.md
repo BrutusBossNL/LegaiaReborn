@@ -1,0 +1,75 @@
+# Reusable character rigs and animation
+
+The Blender proof uses the existing portrait mesh, seven MakeHuman joint
+positions and their parent hierarchy, the original default weights and
+four CC0 expression shapes. The proof keeps motion in a separate clip.
+Each head mesh supplies morph targets. The clip supplies when and by how
+much each expression moves, as well as a head rotation.
+
+The importer folds unused joint weights into retained ancestors and
+normalizes the four largest influences per vertex. The proof covers head
+and neck animation. The timing in the clip is authored in this repo.
+
+Run Blender 4.5 from the project root:
+
+```powershell
+blender --background --python-exit-code 1 --python tools/build-portrait-rig.py -- local/character-study/makehuman local/character-study/rig-demo
+```
+
+The generator reads the base OBJ and skin albedo from the prior
+[portrait study](CHARACTER_SKIN.md). It also reads files from the same
+MakeHuman commit `a8bc2d54ff0ac92e78ff71431b1023eda42bf482`. It pins the
+SHA-256 of every source it consumes.
+
+| Asset | Purpose in the proof |
+|---|---|
+| `rigs/default.mhskel` | Joint locations and parent hierarchy |
+| `rigs/default_weights.mhw` | Vertex weights |
+| `eye-left-closure.target` and `eye-right-closure.target` | Eyelid closure |
+| `mouth-open.target` | Mouth and jaw deformation |
+| `mouth-corner-puller.target` | Smile deformation |
+
+The four targets are from `targets/expression/units/caucasian/`. MakeHuman
+releases its core mesh, weights and expression data as CC0. The source
+files and license text remain local. See the [pinned rig files](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/rigs),
+[pinned expression targets](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets/expression/units/caucasian)
+and [MakeHuman asset license](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md).
+
+## Files and compatibility for later mods
+
+| Local proof | Verified behavior |
+|---|---|
+| `portrait-texture-variant.glb` | Embedded image changes. Geometry, UVs, joint indices, weights and bind matrices match the base GLB. |
+| `portrait-model-variant.glb` | A wider jaw changes vertex positions. The rig, bind matrices, face material slot and channel names match the base GLB. |
+| `portrait-performance.json` | The same clip opens the jaw and closes the eyelids on both head meshes in Blender. It also drives their shared head joint. |
+
+For a future texture mod, use a named material slot and a texture authored
+for that model's UV layout. A texture mod can replace the color, roughness
+or normal map independently of its animation. A model mod can ship a GLB
+with its own geometry and textures, standardized joint and expression
+mappings, and attachment coordinates for items. Models with a different
+skeleton need retargeting from a known rest pose. A new face needs its own
+deformations for the named expression channels. Store the rig version and
+slot mappings with the model.
+
+A Legaia 2 runtime adapter still needs to feed the original joint poses and
+dialogue or cutscene events into this representation before the game can
+swap skinned models. Field, battle and cutscene bindings need individual
+checks. The public launcher continues its existing texture override workflow.
+
+## Reusable online assets
+
+- [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)
+  supplies CC0 locomotion, combat and emote clips for a humanoid rig. For
+  optional replacement clips, retarget with a known rest pose and decide
+  which layer controls root motion. Treat timing tied to combat events as
+  game data.
+- [Blender Rigify](https://docs.blender.org/manual/en/latest/addons/rigify/basics.html)
+  generates artist-facing controls. Export the deform skeleton and bake
+  constraints into portable animation tracks for a runtime.
+- [VRM](https://vrm.dev/en/vrm/vrm_features/) provides a standard joint and
+  expression mapping for humanoids. It is a reference for future imports.
+  The current proof exports core GLB skins and morph targets.
+- [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync)
+  derives timed mouth cues from available speech audio. Mapping those cues
+  to morphs and synchronizing them with game dialogue is a separate step.

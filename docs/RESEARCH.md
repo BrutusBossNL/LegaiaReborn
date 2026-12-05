@@ -66,6 +66,9 @@ The launcher has no runtime integration with either provider.
 
 ## Modern models and character mods
 
+See the [character rig proof](CHARACTER_RIGS.md) for reused CC0 face shapes,
+joint weights, a shared motion clip, and independent GLB material and mesh variants.
+
 The renderer receives low-level PS2 graphics work. In the
 [ps2-native-recomp vector unit path](https://github.com/exoteric33/ps2-native-recomp#the-vector-units),
 the game's own vector programs still handle mesh transforms and lighting. A

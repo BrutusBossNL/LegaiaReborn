@@ -27,7 +27,7 @@ try {
         $extraSource = @('src/Launcher/TerrainDetail.wgsl', 'src/Launcher/SceneLighting.wgsl',
             'tools/render-hd-study.py', 'tools/render-character-swap.py', 'tools/render-arena-study.py',
             'tools/render-landscape-study.py', 'tools/foliage_geometry.py', 'tools/scatter-terrain-foliage.py',
-            'tools/render-skin-study.py', 'patches/mystics-f1-menu.patch', 'tests/MysticsMenuTests.cpp')
+            'tools/render-skin-study.py', 'tools/build-portrait-rig.py', 'patches/mystics-f1-menu.patch', 'tests/MysticsMenuTests.cpp')
         if ($path -cnotin $extraSource -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"
