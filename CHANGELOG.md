@@ -10,6 +10,8 @@
 
 ### New
 
+- Add an experimental local ISO importer for Sharon's equipment variants
+  and embedded field and scene models.
 - Add an offline CC0 body rig and retarget previews for Maya and Sharon
   using field, battle and camp motion data from the local US disc.
 - Add a local battle and field message catalog exporter and language ISO

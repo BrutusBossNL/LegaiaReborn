@@ -121,11 +121,29 @@ blender --background --python-exit-code 1 --python tools/retarget-body-model.py 
 | `maya-field`, `sharon-field` | `data/battle/mya_f.mov`, `data/battle/fsharon.mov` |
 | `maya-cutscene`, `sharon-cutscene` | `data/field/aa_pam/camp.mov` |
 
-These are offline previews with one rotation clip per file. Root motion,
-facial animation and live game synchronization are outside this tool's
-scope. The Windows build still needs a skinning and draw adapter for
-GLB meshes or an encoder for the game's TMD skinning packets before it
-can display either replacement during gameplay.
+These are offline previews with one rotation clip per file. The Windows
+runtime does not draw the GLB directly. The native disc importer below
+uses the original game's skeleton and animation for Sharon instead.
+
+## Experimental Sharon disc importer
+
+`tools/import-sharon-model.py` imports the independent MakeHuman mesh into the
+verified US disc's native Sharon model resources. It keeps the original bone
+slot order so the game can use its existing motions, reduces the mesh to fit
+the console draw packets and writes a new ISO in a separate local directory.
+The original ISO is read-only. Keep the output and any game captures local.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/import-sharon-model.py -- your-disc.iso local/character-study/makehuman local/legaia2-decomp/tools/mov_tool.py local/sharon-model.iso --include-scenes
+```
+
+The standalone models and their equipment variants use replacements for mesh
+and skin texture. The optional scene import matches 42 copies of the same
+embedded model against its SHA-256, including Camp and Demiurge Tower. It
+patches the matching compressed field resources and preserves unrelated
+content. These embedded models sample the original palette for skin shading.
+Use a separate test card to validate a modded disc with the Windows executable's
+explicit `--disc` and `--memcard` arguments.
 
 ## Reusable online assets
 

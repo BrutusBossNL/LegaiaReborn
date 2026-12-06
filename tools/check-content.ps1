@@ -30,7 +30,7 @@ try {
             'tools/render-skin-study.py', 'tools/build-portrait-rig.py', 'tools/retarget-portrait-motion.py',
             'tools/retarget-body-model.py',
             'tools/build-resource-pack.py', 'tools/build-language-mod.py',
-            'tools/import-character-model.py', 'tests/test-language-mod.py',
+            'tools/import-character-model.py', 'tools/import-sharon-model.py', 'tests/test-language-mod.py',
             'patches/mystics-f1-menu.patch', 'patches/mystics-party-cheats.patch',
             'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch',
             'patches/mystics-party-editor.patch', 'patches/mystics-party-persistence.patch',
