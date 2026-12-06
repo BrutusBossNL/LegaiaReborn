@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- Keep all per-member controls in the Party tab. Reapply custom attributes
+  when the game recalculates them and save them between launches.
+- Add per-member Art Blocks editing with a 14-block combat ceiling.
+
 ### New
 
 - Add a Party stat editor, Infinite AP and battle HP write protection.

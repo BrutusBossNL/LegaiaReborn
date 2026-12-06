@@ -14,22 +14,22 @@ original game's 2D filtering. This patch changes the port's settings overlay,
 which keeps its built-in font. It does not replace the original game's menus
 or text assets.
 
-The optional party cheat patch adds a **Party member** selector for Lang,
+The **Party** tab includes a **Party member** selector for Lang,
 Maya, Kazan, Sharon and Ayne. **Max HP** and **Max MP** raise the selected
 member's cap to 9,999. **Infinite HP** and **Infinite MP** refill to the
 current cap. The cheats use the field party values for recruited members.
 The reward patch also checks each active battle slot's character ID and
-refills the matching HP and MP values once per game frame. **Prevent KO**
+refills the matching HP and MP values once per game frame. **Prevent KO** in Cheats
 guards lethal writes to the US battle party's HP slots, keeping one HP
 when the previous value was positive. Scripted KO effects can use other
 paths. **Unlimited Cash** tops
 up the purse to 9,999,999. **EXP multiplier** offers 1×, 2×, 5×, 10×, 25×
 and 50× on the US build. The translator calls the host hook after the
 game calculates the battle reward and before it stores the result.
-Cheat toggles and the XP multiplier persist per installation in
-`userdata/settings.ini`. A stat edit is applied to the live game after
-the overlay closes. A later game save can preserve fields that the save
-format stores, including the resulting cash balance.
+Cheat toggles, the XP multiplier and custom attributes persist per
+installation in `userdata/settings.ini`. Current HP, MP and AP edits apply
+after the overlay closes and then follow normal gameplay. A game save can
+preserve fields that the save format stores, including the cash balance.
 The runtime checks the US boot executable's size and fingerprint before
 enabling the new options. Item consumption is not modified.
 
@@ -38,7 +38,14 @@ limits. Select a row and press Enter or A, then type the value or use the
 direction buttons. The controller shoulder buttons step by 100. Press
 I, Y or right-click a resource row to toggle its Infinite checkbox.
 STR, AGL, CHA, INT, MEN, DEF High and DEF Low accept 1 to 999.
+Art Blocks accepts 1 to 14, the combat command limit. The game's field
+getter and battle code use 18 capacity units per block. The runtime
+reapplies custom attributes after field stat recalculation and when active
+battle slots change. Delete or controller X in the edit box restores the
+game's value for that attribute or for Art Blocks. Asterisks mark saved
+custom values.
 Unrecruited members have no editable values.
+[Legaia 2 combat guide](https://gamefaqs.gamespot.com/ps2/520833-legaia-2-duel-saga/faqs/24585)
 
 ## Reapply after unpacking a fresh Mystics v0.1.2 source package
 
@@ -59,12 +66,13 @@ git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-resource-overlays.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-reward-xp.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-editor.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-persistence.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already
 exists, Ninja can rebuild the standalone runtime archive before rebuilding
 and relinking the host executable. Run the normal source build for the
-EXP hook because it requires the guest translator. Close the game before
+EXP and party recalculation hooks because they require the guest translator. Close the game before
 replacing it. Keep the previous executable locally for rollback.
 
 `tests/MysticsMenuTests.cpp` links with `host/quickmenu.cpp` using the host
@@ -81,5 +89,8 @@ navigation and the other members still need in-game checks. Synthetic
 fixtures cover combat member lookup and EXP reward scaling. Another isolated
 session used F1 to turn on Unlimited Cash and set Lang's STR to 321. Two
 launches of the same installation verified the saved cash toggle and 25× EXP
-setting. Battle
-completion and the EXP result screen still need an in-game check.
+setting. A follow-up Windows session edited Lang's STR to 80 and his Art
+Blocks from 2 to 14 through F1, verified both values after restarting, and
+restored the originals. The battle memory fixtures cover the base and
+effective copies. Battle command entry, battle completion and the EXP
+result screen still need an in-game check.
