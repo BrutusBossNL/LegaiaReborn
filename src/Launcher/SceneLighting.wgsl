@@ -12,6 +12,32 @@ fn reborn_highlight(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     return reborn_emission(texel(blit.current, p.x, p.y).rgb);
 }
 
+// Reinforce lighting already painted into the scene using two screen-space
+// neighborhoods. The present pass has color samples but no scene depth.
+fn reborn_local_contrast(color: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let perceptual = vec3<f32>(0.213, 0.715, 0.072);
+    let center = dot(color, perceptual);
+    if (center < 0.055 || center > 0.87) {
+        return color;
+    }
+    let size = vec2<f32>(f32(blit.width), f32(blit.height));
+    let p = vec2<i32>(uv * size);
+    let step = clamp(i32(size.y * 0.005), 2, 10);
+    let sides = 0.5 * (texel(blit.current, p.x - step, p.y).rgb +
+                       texel(blit.current, p.x + step, p.y).rgb);
+    let overhead = texel(blit.current, p.x, p.y - step * 2).rgb;
+    let below = texel(blit.current, p.x, p.y + step * 2).rgb;
+    let lit_above = dot(overhead, perceptual);
+    let lit_below = dot(below, perceptual);
+    let average = dot(sides * 0.5 + (overhead + below) * 0.25, perceptual);
+    let difference = center - average;
+    // Large discontinuities are often silhouettes, text or effects.
+    let edge = 1.0 - smoothstep(0.10, 0.24, abs(difference));
+    let crease = smoothstep(0.014, 0.13, lit_above - lit_below) * smoothstep(0.024, 0.18, average);
+    let relight = clamp(0.43 * difference - crease * 0.024, -0.045, 0.035) * edge;
+    return max(vec3<f32>(0.0), color * (1.0 + relight / max(center, 0.18)));
+}
+
 fn reborn_highlight_spill(color: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let size = vec2<f32>(f32(blit.width), f32(blit.height));
     let aspect = f32(blit.out_height) / max(f32(blit.out_width), 1.0);

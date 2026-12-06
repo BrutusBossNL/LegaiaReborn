@@ -4,10 +4,10 @@ namespace LegaiaReborn
 {
     static class TerrainDetail
     {
-        public const string Filename = "legaiabuild-materials-v6.wgsl";
-        public const string PreviousFilename = "legaiabuild-materials-v5.wgsl";
+        public const string Filename = "legaiabuild-materials-v7.wgsl";
+        public const string PreviousFilename = "legaiabuild-materials-v6.wgsl";
         public static readonly string[] FallbackFilenames = {
-            PreviousFilename, "legaiabuild-materials-v4.wgsl", "legaiabuild-materials-v3.wgsl",
+            PreviousFilename, "legaiabuild-materials-v5.wgsl", "legaiabuild-materials-v4.wgsl", "legaiabuild-materials-v3.wgsl",
             "legaiabuild-materials-v2.wgsl", "legaiabuild-terrain-v1.wgsl"
         };
         const string ShaderHash = "903D3D213B71785954EDB95728DF3BCB99BB300A0AA6087A8CB827D9859E6E37";
@@ -28,6 +28,12 @@ namespace LegaiaReborn
             shader = shader.Replace(SampleAnchor, SampleAnchor + @"
     if (reborn_glyph_edge) {
         return reborn_glyph_sample(s, uin, vin, k);
+    }
+    if (reborn_terrain_footprint < 0.72 && !rt_copy && !upscaled_source &&
+        (s.dec == 0xFFFFFFFFu || ((s.dec >> 28u) & 7u) == 0u) &&
+        (!has(s, F_ABE) || (has(s, F_ATE) && mode(s, 12u, 8u) == 68u)) &&
+        (s.tpsm == 0x13u || s.tpsm == 0x14u)) {
+        return reborn_opaque_sample(s, uin, vin, k);
     }");
             const string SpriteAnchor = "            if (point && abs(du)";
             int sprite = shader.IndexOf(SpriteAnchor, StringComparison.Ordinal);

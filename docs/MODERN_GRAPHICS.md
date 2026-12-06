@@ -20,11 +20,19 @@ overlays that use the same draw state as the opening lake. These rules run
 wherever the renderer encounters matching draws. The shader cannot identify
 individual buildings, fences, props, bodies of water or locations. It uses
 the game's existing shapes, light and fog.
+The seventh pass filters magnified opaque indexed 3D surfaces. Point
+sampling gains edge-aware interpolation, and bilinear sampling gets
+sharper interpolation at high magnification. The sampler preserves
+source alpha and skips existing high-resolution texture overrides,
+transparent edges and 2D sprites.
 
-**Highlight glow and sky tone** uses the finished picture to detect bright,
+**Scene contrast, glow and sky tone** uses the finished picture to detect bright,
 saturated effects each frame. It adds a small colored halo around those pixels
 before the separate runtime overlay is drawn. It also grades broad blue
 regions near the top of the composition. These are screen-space estimates.
+The third pass also reinforces local light and dark differences in the
+finished image. Its gain is limited near strong edges. The pass reads
+composited color without access to model normals or scene depth.
 The finished picture may include in-game UI and prerecorded video. Both
 Full HD graphics options default to on and can be disabled independently.
 Changes take effect the next time the game starts.
@@ -93,3 +101,11 @@ at frames 3600, 3960 and 4700 show the lake and pier, tree canopies, roofs and
 terrain. Direct3D 12 loaded both passes and captured frame 3600. The effects
 use the original game geometry. Validating other regions and battles still
 requires additional captures.
+
+The seventh material pass and third presentation pass rendered the same
+Nohl dialogue and village state on an RTX 2080. Vulkan comparison at frame
+7420 changed about 13,000 pixels by at least 4/255 in raw material output.
+The separate 1920 × 1080 presentation comparison changed about 1.18
+million pixels, by at most 29/255 per channel. Direct3D 12 separately
+loaded both shaders and captured the dialogue. Relighting is screen-wide,
+with no depth buffer available to reconstruct cast shadows.

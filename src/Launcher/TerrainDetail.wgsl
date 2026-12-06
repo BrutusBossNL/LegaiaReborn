@@ -161,6 +161,34 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>, cutou
     return vec3<f32>(1.0) + clamp(shade * detail * fade, vec3<f32>(-0.23), vec3<f32>(0.25));
 }
 
+// Smooth magnified opaque indexed art while retaining strong dyed and painted edges.
+fn reborn_opaque_sample(s: Setup, uin: f32, vin: f32, k: u32) -> u32 {
+    let p = vec2<f32>(uin, vin) - vec2<f32>(0.5);
+    let ij = vec2<i32>(floor(p));
+    let f = fract(p);
+    let a = fetch(s, ij.x, ij.y, k);
+    let b = fetch(s, ij.x + 1, ij.y, k);
+    let c = fetch(s, ij.x, ij.y + 1, k);
+    let d = fetch(s, ij.x + 1, ij.y + 1, k);
+    let base = select(select(a, b, f.x >= 0.5), select(c, d, f.x >= 0.5), f.y >= 0.5);
+    let smooth_texel = blend4(a, b, c, d, f.x, f.y);
+    let variable_alpha = (((a ^ b) | (a ^ c) | (a ^ d)) & 0xFF000000u) != 0u;
+    if ((has(s, F_TCC) && variable_alpha) || (has(s, F_ABE) && (base >> 24u) < 120u)) {
+        return select(base, smooth_texel, has(s, F_BILINEAR));
+    }
+    let reference = unpack4(base);
+    let smooth_color = unpack4(smooth_texel);
+    let range = abs(smooth_color.rgb - reference.rgb);
+    let edge = smoothstep(13.0, 46.0, max(range.r, max(range.g, range.b)));
+    let magnification = 1.0 - smoothstep(0.36, 0.72, reborn_terrain_footprint);
+    let fraction = mix(f, f * f * (vec2<f32>(3.0) - 2.0 * f), magnification);
+    let filtered = unpack4(blend4(a, b, c, d, fraction.x, fraction.y)).rgb;
+    let rgb = vec3<u32>(round(select(
+        mix(reference.rgb, smooth_color.rgb, (1.0 - edge * 0.82) * magnification),
+        filtered, has(s, F_BILINEAR))));
+    return rgb.r | (rgb.g << 8u) | (rgb.b << 16u) | (base & 0xFF000000u);
+}
+
 // Interpolate sprite coverage with premultiplied color so adjacent transparent
 // atlas texels cannot darken the anti-aliased edge of a glyph.
 fn reborn_glyph_sample(s: Setup, uin: f32, vin: f32, k: u32) -> u32 {

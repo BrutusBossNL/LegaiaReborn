@@ -40,7 +40,7 @@ namespace LegaiaReborn
                     TerrainDetail.Filename, TerrainDetail.Prepare, TerrainDetail.FallbackFilenames);
             if (lightingEnabled && !original)
                 ShaderOverride.Configure(start.EnvironmentVariables, "PS2_BLIT_SHADER", directory,
-                    SceneLighting.Filename, SceneLighting.Prepare, SceneLighting.LegacyFilename);
+                    SceneLighting.Filename, SceneLighting.Prepare, SceneLighting.FallbackFilenames);
             GraphicsProfile.Apply(directory, profile);
             return Process.Start(start);
         }

@@ -4,6 +4,8 @@
 
 ### New
 
+- Filter magnified opaque 3D textures in Full HD and reinforce local
+  contrast in the presentation pass.
 - Add independent F1 menu and game language selection, with a verified
   local Nohl dialogue replacement and an experimental GLB portrait importer.
 - Extend party cheat refills to the US combat roster and add the F1
