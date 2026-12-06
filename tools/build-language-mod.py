@@ -1,4 +1,4 @@
-"""Export battle and field messages and build a local language ISO for Legaia 2 (US)."""
+"""Build local language mods from the verified Legaia 2 US disc."""
 
 import argparse
 import fnmatch
@@ -17,6 +17,13 @@ SECTOR = 2048
 MAX_RESOURCE = 16 * 1024 * 1024
 MAX_CATALOG = 32 * 1024 * 1024
 MAX_FIELD_TEXT = 2 * 1024 * 1024
+BOOT_TEXT_MAGIC = b"LRBTEXT1"
+BOOT_FILE_TO_RAM = 0xff000
+BOOT_TEXT_TABLES = (
+    ("item", 0x37f1e0, 250, 24, 0x37e168, 0x37f1e0),
+    ("arts", 0x30ba38, 420, 4, 0x390200, 0x393600),
+    ("arts", 0x30c0c8, 370, 4, 0x390200, 0x393600),
+)
 EV_HEADER = struct.Struct("<4sI4sII4sII")
 EV_SECTION = struct.Struct("<4sII")
 FIELD = re.compile(r"data/field/[a-z0-9_/]+\.lzs")
@@ -41,7 +48,7 @@ def iso_extent(record):
     return sector * SECTOR, size
 
 
-def root_extents(disc):
+def root_extents(disc, wanted=frozenset({"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN"})):
     pvd = read_at(disc, 16 * SECTOR, SECTOR)
     if pvd[:7] != b"\x01CD001\x01":
         raise ValueError("Unsupported ISO volume.")
@@ -49,7 +56,6 @@ def root_extents(disc):
     if not 0 < size <= SECTOR * 16:
         raise ValueError("Unsupported root directory size.")
     root = read_at(disc, offset, size)
-    wanted = {"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN"}
     entries = {}
     cursor = 0
     while cursor < len(root):
@@ -67,7 +73,7 @@ def root_extents(disc):
             entries[name] = iso_extent(record)
         cursor += length
     if entries.keys() != wanted:
-        raise ValueError("Disc is missing its archive volume.")
+        raise ValueError("Disc is missing an expected root file.")
     return entries
 
 
@@ -312,6 +318,75 @@ def export_field(disc, index, pattern):
     return fields, skipped
 
 
+def boot_text_entries(elf):
+    entries = {}
+    for kind, table, count, stride, first, end in BOOT_TEXT_TABLES:
+        for i in range(count):
+            pointer, = struct.unpack_from("<I", elf, table + i * stride)
+            offset = pointer - BOOT_FILE_TO_RAM
+            if not first <= offset < end or offset % 8:
+                continue
+            stop = elf.find(b"\0", offset, min(end, offset + 161))
+            if stop < 0:
+                continue
+            text = elf[offset:stop]
+            if not editable_line(text):
+                continue
+            capacity = stop
+            aligned = min((stop + 8) & ~7, end)
+            while capacity + 1 < aligned and not elf[capacity + 1]:
+                capacity += 1
+            entries[offset] = {"kind": kind, "offset": offset, "length": capacity - offset,
+                               "source": text.decode("ascii"), "text": ""}
+    return dict(sorted(entries.items()))
+
+
+def export_boot_text(disc):
+    name = "SLUS_204.14"
+    offset, size = root_extents(disc, {name})[name]
+    return boot_text_entries(read_at(disc, offset, size))
+
+
+def build_boot_text(entries, catalog):
+    if not isinstance(catalog, dict) or type(catalog.get("version")) is not int or catalog["version"] != 1:
+        raise ValueError("Unsupported language catalog version.")
+    edits = catalog.get("boot_text")
+    if not isinstance(edits, list) or any(not isinstance(edit, dict) for edit in edits):
+        raise ValueError("Expected a boot_text list in the language catalog.")
+    patches = {}
+    for edit in edits:
+        text = edit["text"]
+        if text == "":
+            continue
+        offset = edit["offset"]
+        if type(offset) is not int or offset not in entries or offset in patches:
+            raise ValueError("Unknown or duplicate item or Arts text offset.")
+        slot = entries[offset]
+        if edit.get("source") != slot["source"] or not isinstance(text, str):
+            raise ValueError(f"Boot text source does not match at offset {offset:#x}.")
+        encoded = text.encode("ascii")
+        if not editable_line(encoded) or len(encoded) > slot["length"]:
+            raise ValueError(f"Boot text at {offset:#x} must be printable ASCII and fit {slot['length']} bytes.")
+        patches[offset] = encoded
+    if not patches or len(patches) > 1024:
+        raise ValueError("Expected between 1 and 1024 translated boot text entries.")
+    pack = bytearray(struct.pack("<8sI", BOOT_TEXT_MAGIC, len(patches)))
+    for offset, text in sorted(patches.items()):
+        pack.extend(struct.pack("<II", offset, len(text)))
+        pack.extend(text)
+    if len(pack) > 64 * 1024:
+        raise ValueError("Boot text pack exceeds 64 KiB.")
+    return pack, len(patches)
+
+
+def read_catalog(path):
+    with path.open("rb") as file:
+        raw = file.read(MAX_CATALOG + 1)
+    if len(raw) > MAX_CATALOG:
+        raise ValueError("Language catalog exceeds 32 MiB.")
+    return json.loads(raw)
+
+
 def build(disc, index, catalog, output):
     if not isinstance(catalog, dict) or type(catalog.get("version")) is not int or catalog["version"] != 1:
         raise ValueError("Unsupported language catalog version.")
@@ -364,38 +439,46 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     export = commands.add_parser("export-battle", help="export a local catalog of editable battle text")
-    all_text = commands.add_parser("export", help="export supported battle and field text")
+    all_text = commands.add_parser("export", help="export supported battle, field, item and Arts text")
     all_text.add_argument("--field", default="data/field/*", help="glob limiting which field resources to scan")
-    patch = commands.add_parser("build", help="build a new local ISO from a filled-in catalog")
-    for command in (export, all_text, patch):
+    patch = commands.add_parser("build", help="build a new local ISO from battle and field entries")
+    boot = commands.add_parser("build-boot-text", help="build an item and Arts text sidecar")
+    for command in (export, all_text, patch, boot):
         command.add_argument("disc", type=Path)
         command.add_argument("catalog", type=Path)
     patch.add_argument("output", type=Path)
+    boot.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        if args.command == "build" and args.output.exists():
+        if args.command in ("build", "build-boot-text") and args.output.exists():
             raise ValueError("Choose a new output file.")
         with args.disc.open("rb") as disc:
             if hashlib.file_digest(disc, "sha256").hexdigest() != DISC_SHA256:
                 raise ValueError("This tool requires the verified original US SLUS-20414 image.")
+            if args.command == "build-boot-text":
+                pack, count = build_boot_text(export_boot_text(disc), read_catalog(args.catalog))
+                with tempfile.TemporaryDirectory(prefix=".reborn-language-", dir=args.output.parent) as temp:
+                    prepared = Path(temp) / "language.rbt"
+                    prepared.write_bytes(pack)
+                    args.output.hardlink_to(prepared)
+                print(f"Built {args.output} with {count} item and Arts text edits.")
+                return
             index = archive_index(disc)
             if args.command in ("export", "export-battle"):
                 catalog = export_battle(disc, index)
                 if args.command == "export":
                     catalog["field"], skipped = export_field(disc, index, args.field)
+                    catalog["boot_text"] = list(export_boot_text(disc).values())
                     count = sum(map(len, catalog["field"].values()))
                     print(f"Found {count} editable spans in {len(catalog['field'])} field archives; skipped {skipped}.")
+                    print(f"Found {len(catalog['boot_text'])} editable item and Arts strings.")
                 entries = sum(map(len, catalog["battle"].values()))
                 with args.catalog.open("x", encoding="utf-8") as file:
                     json.dump(catalog, file, indent=2)
                     file.write("\n")
                 print(f"Exported {entries} editable lines in {len(catalog['battle'])} battle archives.")
             else:
-                with args.catalog.open("rb") as file:
-                    raw = file.read(MAX_CATALOG + 1)
-                if len(raw) > MAX_CATALOG:
-                    raise ValueError("Language catalog exceeds 32 MiB.")
-                count = build(disc, index, json.loads(raw), args.output)
+                count = build(disc, index, read_catalog(args.catalog), args.output)
                 print(f"Built {args.output} with {count} translated resources.")
     except (OSError, ValueError, IndexError, KeyError, TypeError, struct.error) as error:
         parser.exit(1, f"Language mod: {error}\n")

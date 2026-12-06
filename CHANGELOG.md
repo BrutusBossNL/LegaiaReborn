@@ -13,6 +13,8 @@
 - Add a local battle and field message catalog exporter and language ISO
   builder for the verified US disc. Compile translations into a separate
   image for the F1 language picker.
+- Export supported item and Arts strings and load language-specific text
+  sidecars against the verified US boot executable in memory.
 - Add a Party stat editor, Infinite AP and battle HP write protection.
   Persist per-character toggles, global cheats and XP between launches.
 - Accept local translated ISO variants with the matching US boot ELF.

@@ -1,4 +1,5 @@
 #include "quickmenu.hpp"
+#include "ps2/reborn_text.hpp"
 
 #include <cassert>
 #include <cstdint>
@@ -7,6 +8,27 @@
 #include <string>
 
 namespace {
+void check_boot_text_pack() {
+    using namespace ps2::reborn;
+    std::vector<BootTextSlot> slots{{0x37e168, {'O', 'l', 'd', 0}}, {0x390290, {'T', 'w', 'o', 0}}};
+    std::vector<std::uint8_t> pack(boot_text_magic.begin(), boot_text_magic.end());
+    const auto word = [&](std::uint32_t value) {
+        for (unsigned byte = 0; byte < 4; ++byte) pack.push_back(static_cast<std::uint8_t>(value >> (byte * 8)));
+    };
+    word(2);
+    word(slots[0].offset);
+    word(3);
+    pack.insert(pack.end(), {'N', 'e', 'w'});
+    word(slots[1].offset);
+    word(3);
+    pack.insert(pack.end(), {'T', '/', 'o'});
+    assert(!merge_boot_text(slots, pack) && slots[0].bytes[0] == 'O');
+    pack[pack.size() - 2] = 'w';
+    assert(merge_boot_text(slots, pack) && slots[0].bytes[0] == 'N' && slots[0].bytes[3] == 0);
+    pack.push_back(0);
+    assert(!merge_boot_text(slots, pack));
+}
+
 void check_party_cheats() {
     using namespace ps2::reborn;
     constexpr std::uint32_t lang = 0x003fb7d0, maya = lang + 0x48, party = 0x003fdc9c, money = 0x003fc3b8;
@@ -137,6 +159,7 @@ int main(int argc, char **argv) {
     assert(menu.side() == Command::resolution);
 
     check_party_cheats();
+    check_boot_text_pack();
     Values values;
     values.cheats_available = true;
     values.resolution = "1920 x 1080";

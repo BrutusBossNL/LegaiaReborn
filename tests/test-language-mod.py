@@ -27,6 +27,18 @@ def fixture(size=2048):
 
 
 class LanguageModTests(unittest.TestCase):
+    def test_build_boot_text_uses_only_catalogued_strings(self):
+        offset = 0x37e168
+        entry = {"offset": offset, "length": 15, "source": "Example", "text": "Test name"}
+        catalog = {"version": 1, "boot_text": [entry]}
+        pack, count = mod.build_boot_text({offset: entry}, catalog)
+        self.assertEqual(count, 1)
+        self.assertEqual(pack, struct.pack("<8sIII", b"LRBTEXT1", 1, offset, 9) + b"Test name")
+        for mutation in ({"offset": offset + 1}, {"source": "Different"}, {"text": "Z" * 16}):
+            change = dict(entry, **mutation)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                mod.build_boot_text({offset: entry}, {"version": 1, "boot_text": [change]})
+
     def test_extracts_only_bounded_field_spans_and_keeps_commands(self):
         body = b"Near /p0/ next\nline\0"
         unknown = b"A line\0extended"

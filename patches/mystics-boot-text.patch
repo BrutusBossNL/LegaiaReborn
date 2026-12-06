@@ -1,0 +1,202 @@
+diff --git a/host/settings.cpp b/host/settings.cpp
+index a69553d..5b4a79b 100644
+--- a/host/settings.cpp
++++ b/host/settings.cpp
+@@ -199,10 +199,15 @@ static fs::path language_disc(int language, bool preview) {
+         (std::string(language_code(language)) + (preview ? "-preview.iso" : ".iso"));
+ }
+
++static fs::path language_boot_text(int language) {
++    return ps2::os::path(g_standalone.user_dir) / "translations" / (std::string(language_code(language)) + ".rbt");
++}
++
+ bool has_language_preview(int language) {
+     std::error_code error;
+     return language != 0 && !fs::is_regular_file(language_disc(language, false), error) &&
+-        fs::is_regular_file(language_disc(language, true), error);
++        (fs::is_regular_file(language_disc(language, true), error) ||
++         fs::is_regular_file(language_boot_text(language), error));
+ }
+
+ static bool compatible_language_disc(const fs::path &path) {
+@@ -408,6 +413,11 @@ bool prepare(int &argc, char **&argv) {
+         g_settings.game_language_now = g_settings.game_language;
+         ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(language_pack(g_settings.game_language)));
+     }
++    const auto boot_text = language_boot_text(g_settings.game_language);
++    if (g_settings.game_language != 0 && fs::is_regular_file(boot_text, error)) {
++        g_settings.game_language_now = g_settings.game_language;
++        ps2::os::set_env("REBORN_BOOT_TEXT", ps2::os::utf8(boot_text));
++    }
+     const auto model_pack = user / "models.rbp";
+     if (models_enabled && fs::is_regular_file(model_pack, error)) ps2::os::set_env("REBORN_MODEL_OVERLAY", ps2::os::utf8(model_pack));
+
+diff --git a/runtime/include/ps2/reborn_text.hpp b/runtime/include/ps2/reborn_text.hpp
+new file mode 100644
+index 0000000..4385699
+--- /dev/null
++++ b/runtime/include/ps2/reborn_text.hpp
+@@ -0,0 +1,96 @@
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <span>
++#include <vector>
++
++namespace ps2::reborn {
++
++inline constexpr std::uint32_t boot_file_to_ram = 0xff000;
++inline constexpr std::size_t boot_text_max_size = 64 * 1024;
++inline constexpr std::size_t boot_text_max_entries = 1024;
++inline constexpr std::size_t boot_text_max_width = 160;
++inline constexpr std::array<std::uint8_t, 8> boot_text_magic{'L', 'R', 'B', 'T', 'E', 'X', 'T', '1'};
++
++struct BootTextSlot {
++    std::uint32_t offset;
++    std::vector<std::uint8_t> bytes;
++};
++
++inline std::uint32_t boot_text_word(std::span<const std::uint8_t> data, std::size_t offset) {
++    return std::uint32_t{data[offset]} | (std::uint32_t{data[offset+1]} << 8) |
++        (std::uint32_t{data[offset+2]} << 16) | (std::uint32_t{data[offset+3]} << 24);
++}
++
++inline bool boot_text_character(std::uint8_t byte) {
++    return byte >= 32 && byte <= 126 && byte != '/' && byte != '\\';
++}
++
++inline std::vector<BootTextSlot> boot_text_slots(std::span<const std::uint8_t> elf) {
++    struct Table { std::size_t start, count, stride; std::uint32_t first, end; };
++    constexpr Table tables[] = {
++        {0x37f1e0, 250, 24, 0x37e168, 0x37f1e0},
++        {0x30ba38, 420, 4, 0x390200, 0x393600},
++        {0x30c0c8, 370, 4, 0x390200, 0x393600},
++    };
++    std::vector<BootTextSlot> slots;
++    for (const Table &table : tables) {
++        if (table.end > elf.size() || table.start + table.count * table.stride > elf.size()) return {};
++        for (std::size_t i = 0; i < table.count; ++i) {
++            const auto offset = boot_text_word(elf, table.start + i * table.stride) - boot_file_to_ram;
++            if (offset < table.first || offset >= table.end || offset % 8) continue;
++            const auto limit = std::min<std::size_t>(table.end, offset + boot_text_max_width + 1);
++            auto end = offset;
++            while (end < limit && boot_text_character(elf[end])) ++end;
++            if (end == offset || end == limit || elf[end] != 0) continue;
++            const auto aligned = std::min<std::size_t>((end + 8) & ~std::size_t{7}, table.end);
++            auto until = end + 1;
++            while (until < aligned && elf[until] == 0) ++until;
++            slots.push_back({offset, {elf.begin() + offset, elf.begin() + until}});
++        }
++    }
++    std::ranges::sort(slots, {}, &BootTextSlot::offset);
++    slots.erase(std::unique(slots.begin(), slots.end(), [](const auto &a, const auto &b) {
++        return a.offset == b.offset;
++    }), slots.end());
++    for (std::size_t i = 1; i < slots.size(); ++i)
++        if (slots[i-1].offset + slots[i-1].bytes.size() > slots[i].offset) return {};
++    return slots;
++}
++
++inline bool merge_boot_text(std::vector<BootTextSlot> &slots, std::span<const std::uint8_t> pack) {
++    if (pack.size() < 12 || pack.size() > boot_text_max_size || !std::ranges::equal(pack.first(8), boot_text_magic))
++        return false;
++    const auto count = boot_text_word(pack, 8);
++    if (!count || count > boot_text_max_entries || count > slots.size()) return false;
++    // Validate the entire sidecar before changing any text in the active table.
++    struct Edit { std::size_t slot; std::span<const std::uint8_t> text; };
++    std::vector<Edit> edits;
++    std::size_t cursor = 12;
++    std::uint32_t previous = 0;
++    for (std::uint32_t i = 0; i < count; ++i) {
++        if (pack.size() - cursor < 8) return false;
++        const auto offset = boot_text_word(pack, cursor);
++        const auto length = boot_text_word(pack, cursor + 4);
++        cursor += 8;
++        if (offset <= previous || !length || length > pack.size() - cursor) return false;
++        const auto slot = std::ranges::lower_bound(slots, offset, {}, &BootTextSlot::offset);
++        if (slot == slots.end() || slot->offset != offset || length >= slot->bytes.size()) return false;
++        const auto text = pack.subspan(cursor, length);
++        if (!std::ranges::all_of(text, boot_text_character)) return false;
++        edits.push_back({static_cast<std::size_t>(slot - slots.begin()), text});
++        previous = offset;
++        cursor += length;
++    }
++    if (cursor != pack.size()) return false;
++    for (const Edit &edit : edits) {
++        auto &bytes = slots[edit.slot].bytes;
++        std::ranges::fill(bytes, 0);
++        std::ranges::copy(edit.text, bytes.begin());
++    }
++    return true;
++}
++
++} // namespace ps2::reborn
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index bc7c378..0a8071d 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -22,6 +22,7 @@
+ #include "ps2/os.hpp"
+ #include "ps2/pace.hpp"
+ #include "ps2/reborn_cheats.hpp"
++#include "ps2/reborn_text.hpp"
+ #include "ps2/state.hpp"
+ #include "ps2/state_request.hpp"
+ #include "ps2/system.hpp"
+@@ -128,6 +129,28 @@ std::atomic<std::uint32_t> g_gameplay_assists{0};
+ std::atomic<bool> g_reborn_us{false};
+ std::atomic<std::uint32_t> g_reborn_cheat_mask{0};
+ reborn::StatCaps g_reborn_caps;
++std::vector<reborn::BootTextSlot> g_reborn_boot_text;
++
++void write_boot_text() {
++    for (const auto &slot : g_reborn_boot_text)
++        std::ranges::copy(slot.bytes, g_ram + slot.offset + reborn::boot_file_to_ram);
++}
++
++void setup_boot_text(std::span<const std::uint8_t> data) {
++    g_reborn_boot_text = reborn::boot_text_slots(data);
++    const auto path = os::env("REBORN_BOOT_TEXT");
++    if (path.empty()) return;
++    std::ifstream input(os::path(path), std::ios::binary);
++    std::vector<std::uint8_t> pack(reborn::boot_text_max_size + 1);
++    if (input) input.read(reinterpret_cast<char *>(pack.data()), pack.size());
++    pack.resize(static_cast<std::size_t>(input.gcount()));
++    if (!input.bad() && reborn::merge_boot_text(g_reborn_boot_text, pack)) {
++        write_boot_text();
++        std::fprintf(stderr, "[reborn] Loaded item and Arts text: %s\n", path.c_str());
++    } else {
++        std::fprintf(stderr, "[reborn] Rejected incompatible item and Arts text.\n");
++    }
++}
+
+ void write_gameplay_assists() {
+     const auto config = g_gameplay_assists.load(std::memory_order_relaxed);
+@@ -772,6 +795,7 @@ bool load_state(const std::uint8_t *data, std::size_t size) {
+     try {
+         state::Reader r(data, size);
+         machine_state(r);
++        write_boot_text();
+         g_resumed = true;
+         write_gameplay_assists();
+         std::fprintf(stderr, "[state] loaded frame %llu\n", static_cast<unsigned long long>(g_frames));
+@@ -829,6 +853,7 @@ bool load_elf(const std::string &path, std::uint32_t &entry) {
+ bool load_elf(std::span<const std::uint8_t> data, std::uint32_t &entry) {
+     g_reborn_us.store(false, std::memory_order_relaxed);
+     g_reborn_caps = {};
++    g_reborn_boot_text.clear();
+     if (data.size() < 52 || std::memcmp(data.data(), "\x7f" "ELF", 4) != 0) return false;
+     const auto u32 = [&](std::size_t o) { std::uint32_t v; std::memcpy(&v, data.data() + o, 4); return v; };
+     const auto u16 = [&](std::size_t o) { std::uint16_t v; std::memcpy(&v, data.data() + o, 2); return v; };
+@@ -881,6 +906,8 @@ bool load_elf(std::span<const std::uint8_t> data, std::uint32_t &entry) {
+             }
+         }
+     }
+-    g_reborn_us.store(reborn::matches_us_boot(data), std::memory_order_relaxed);
++    const bool verified_us = reborn::matches_us_boot(data);
++    g_reborn_us.store(verified_us, std::memory_order_relaxed);
++    if (verified_us) setup_boot_text(data);
+     return true;
+ }

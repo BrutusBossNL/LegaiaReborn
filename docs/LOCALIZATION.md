@@ -79,6 +79,7 @@ directory must already exist and support hard links, for example on NTFS.
 ```powershell
 python tools/build-language-mod.py export your-disc.iso local/catalog-nl.json
 python tools/build-language-mod.py build your-disc.iso local/catalog-nl.json local/nl-preview.iso
+python tools/build-language-mod.py build-boot-text your-disc.iso local/catalog-nl.json local/nl.rbt
 ```
 
 In the exported catalog fill each desired `text` field. The
@@ -106,10 +107,20 @@ string layouts and non-ASCII segments remain unedited. All modified field
 streams are decoded again before the image is written.
 [Legaia2-Decomp archive layout reference](https://github.com/WeAreTommyBruh/Legaia2-Decomp/tree/7f9640f08f66704893d032ae6e6cdbd0b153171a/tools)
 
-Put the finished `<code>-preview.iso` into the active game's
+The full export also indexes 537 unique printable strings from the original
+item and Arts pointer tables. They appear under `boot_text`. The table
+includes supported names and Arts descriptions. Each translation must fit
+the reported byte limit, which includes any available trailing padding
+and reserves a terminator. The separate `<code>.rbt` file contains only
+the supplied replacements. The runtime verifies the original US boot
+ELF, checks the entire sidecar against the original text pointers, and
+applies the text in memory. Loading a quick save reapplies the current
+language so text from another session does not take precedence.
+
+Put the finished `<code>-preview.iso` and/or `<code>.rbt` into the active game's
 `userdata/translations` folder, select the language in F1 and restart the
-game. Codes are `de`, `fr`, `nl` and `es`. Keep the exported source
-catalog and the rebuilt disc local. Some item and Arts text is stored in
-the US boot executable. The exporter requires additional format support
-for those tables, original game menus, accented glyphs, video subtitles,
-and field events outside the layouts described above.
+game. Codes are `de`, `fr`, `nl` and `es`. The ISO holds field and battle
+resources while the sidecar can also run on its own. Keep the exported
+source catalog and the rebuilt disc local. Original menu graphics and
+prompts, accented glyphs, video subtitles, and field events outside the
+layouts described above require additional format support.
