@@ -14,6 +14,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 portrait = importlib.import_module("render-skin-study")
 
+RIG_SHA = "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24"
+WEIGHTS_SHA = "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625"
 BONES = ("spine01", "neck01", "neck02", "neck03", "head", "eye.L", "eye.R")
 CHANNELS = {
     "eyeBlinkLeft": ("eye-left-closure.target", "e38cb77fd888de3d0d944efe6f3511bf3ca4076b0397fa7c840d8368f08205c2"),
@@ -65,8 +67,7 @@ def make_rig(data, original):
 
 
 def read_deformations(source, remap, definition):
-    weights = json.loads(pinned(source / "default_weights.mhw",
-        "0f3641d651ae3d00ad6b4ccee43142edb109d3bd909d27d9e4139ef1beed8625"))["weights"]
+    weights = json.loads(pinned(source / "default_weights.mhw", WEIGHTS_SHA))["weights"]
     influences = [{} for _ in remap]
     for bone, values in weights.items():
         target = retained_bone(bone, definition) or BONES[0]
@@ -195,8 +196,7 @@ def main(source, output):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     geometry = portrait.read_bust(source / "base.obj")
-    rig_data = json.loads(pinned(source / "default.mhskel",
-        "99f179bce0aa850b45d4191a1d0d234c5851f881c057439470ded3bddf729a24"))
+    rig_data = json.loads(pinned(source / "default.mhskel", RIG_SHA))
     rig = make_rig(rig_data, geometry[-1])
     weights, morphs = read_deformations(source, geometry[-2], rig_data["bones"])
     material = portrait.skin(source / "skin-albedo.png")

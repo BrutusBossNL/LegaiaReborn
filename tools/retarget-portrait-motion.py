@@ -28,6 +28,10 @@ def load_decoder(path):
 def read_clips(path, decoder, names):
     with path.open("rb") as file:
         data = file.read(8 * 1024 * 1024 + 1)
+    return decode_clips(data, decoder, names)
+
+
+def decode_clips(data, decoder, names):
     if not 4 <= len(data) <= 8 * 1024 * 1024:
         raise ValueError("Unsupported motion archive size.")
     count, = struct.unpack_from("<I", data)
@@ -45,8 +49,8 @@ def read_clips(path, decoder, names):
             frames, = struct.unpack_from("<H", data, start + 2)
             if not 1 <= data[start] <= 128 or not 1 <= frames <= 2048:
                 raise ValueError(f"Clip {name} has an unsupported bone or frame count.")
-            # Give the external decoder only the selected clip's bytes.
-            clips[name] = decoder(data[start:end])
+            # Some clips reference shared tables in earlier clips of the same archive.
+            clips[name] = decoder(data, start, end)
     if missing := names - clips.keys():
         raise ValueError(f"Missing requested clips: {', '.join(sorted(missing))}")
     return clips

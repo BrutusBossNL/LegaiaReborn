@@ -101,6 +101,32 @@ validates both expected resource windows before serving bytes. Other
 field and combat character variants need their own bindings. Keep the
 generated sidecars local.
 
+## Full-body model and motion previews
+
+`tools/retarget-body-model.py` builds an independent MakeHuman body from
+the same pinned CC0 mesh, albedo, rig and weights used by the portrait
+study. It folds the donor weights onto 21 retained joints and keeps up to
+four normalized influences per vertex. Blender evaluates the animated
+body before exporting an embedded GLB. The tool reads the matching MOV
+resource directly from the verified US disc. Model and motion outputs
+stay local.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/retarget-body-model.py -- local/character-study/makehuman your-disc.iso local/legaia2-decomp/tools/mov_tool.py local/sharon-field.glb --profile sharon-field
+```
+
+| Profiles | Source motion archives on the verified US disc |
+|---|---|
+| `maya-battle`, `sharon-battle` | `data/battle/ply01.mov`, `data/battle/ply03.mov` |
+| `maya-field`, `sharon-field` | `data/battle/mya_f.mov`, `data/battle/fsharon.mov` |
+| `maya-cutscene`, `sharon-cutscene` | `data/field/aa_pam/camp.mov` |
+
+These are offline previews with one rotation clip per file. Root motion,
+facial animation and live game synchronization are outside this tool's
+scope. The Windows build still needs a skinning and draw adapter for
+GLB meshes or an encoder for the game's TMD skinning packets before it
+can display either replacement during gameplay.
+
 ## Reusable online assets
 
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)

@@ -28,6 +28,7 @@ try {
             'tools/render-hd-study.py', 'tools/render-character-swap.py', 'tools/render-arena-study.py',
             'tools/render-landscape-study.py', 'tools/foliage_geometry.py', 'tools/scatter-terrain-foliage.py',
             'tools/render-skin-study.py', 'tools/build-portrait-rig.py', 'tools/retarget-portrait-motion.py',
+            'tools/retarget-body-model.py',
             'tools/build-resource-pack.py', 'tools/build-language-mod.py',
             'tools/import-character-model.py', 'tests/test-language-mod.py',
             'patches/mystics-f1-menu.patch', 'patches/mystics-party-cheats.patch',

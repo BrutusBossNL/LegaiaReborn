@@ -10,6 +10,8 @@
 
 ### New
 
+- Add an offline CC0 body rig and retarget previews for Maya and Sharon
+  using field, battle and camp motion data from the local US disc.
 - Add a local battle and field message catalog exporter and language ISO
   builder for the verified US disc. Compile translations into a separate
   image for the F1 language picker.

@@ -77,7 +77,7 @@ def root_extents(disc, wanted=frozenset({"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN
     return entries
 
 
-def archive_index(disc):
+def archive_index(disc, resource_names=None):
     extents = root_extents(disc)
     directory_offset, directory_size = extents["FS.DIR"]
     if not 16 <= directory_size <= 1024 * 1024:
@@ -129,7 +129,8 @@ def archive_index(disc):
             if name in seen:
                 raise ValueError("Duplicate archive file name.")
             seen.add(name)
-            if sectors and (BATTLE.fullmatch(name) or FIELD.fullmatch(name)):
+            eligible = (BATTLE.fullmatch(name) or FIELD.fullmatch(name)) if resource_names is None else name in resource_names
+            if sectors and eligible:
                 for first, last, physical in parts:
                     if first <= start < start + sectors <= last and sectors * SECTOR <= MAX_RESOURCE:
                         index[name] = (physical + (start - first) * SECTOR, sectors * SECTOR)
