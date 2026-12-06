@@ -29,7 +29,6 @@ TARGETS = {
 TARGETS.update({f"ply03{letter}": ("ply03", "ronstd") for letter in string.ascii_lowercase[1:] if letter != "h"})
 TARGETS["ply03h_"] = ("ply03", "ronstd")
 PARTS = (b"rons_00", b"rons_01", b"rons_02")
-TEXTURE = 0x02822080
 SCENES = tuple(f"data/field/aa_pam/{name}.pam" for name in (
     "azito", "barrack", "camp", "dop_end", "doplin_2", "drakin", "drakin_2", "gabel",
     "gesui", "goodare2", "goodaren", "goodauct", "goodcasi", "goodend", "goodmain",
@@ -141,15 +140,13 @@ def donor_assignment(body, rig, parts):
     for tri in body.data.loop_triangles:
         average = sum(body.data.vertices[i].co.z for i in tri.vertices) / 3
         part = 0 if average >= neck else 2 if average < waist else 1
-        faces[part].append(list(reversed([(body.data.loops[loop].vertex_index,
-                                           body.data.uv_layers.active.data[loop].uv[:])
-                                          for loop in tri.loops])))
+        faces[part].append(tuple(reversed(tri.vertices)))
     return output, faces
 
 
-def native_part(data, part, points, faces, texture_sample=None):
+def native_part(data, part, points, faces, texture_sample):
     header, vertex, normal, packet, capacity, weights, palette, centers = part
-    ids = {index: i for i, index in enumerate(sorted({index for face in faces for index, _ in face}))}
+    ids = {index: i for i, index in enumerate(sorted({index for face in faces for index in face}))}
     faces_per_group = MAX_RECORDS_PER_GROUP // 3
     groups = [faces[i:i + faces_per_group] for i in range(0, len(faces), faces_per_group)]
     packet_size = 8 + 8 * len(groups) + 48 * len(faces) + 4
@@ -175,6 +172,7 @@ def native_part(data, part, points, faces, texture_sample=None):
     struct.pack_into("<3H", data, header + 64, len(ids), len(ids), len(faces))
     struct.pack_into("<HHI", data, packet, len(faces), TRIANGLE_PACKET, (packet_size - 8) // 4)
     cursor = packet + 8
+    texture, color, tex_u, tex_v = texture_sample
     for group_index, group in enumerate(groups):
         struct.pack_into("<IHH", data, cursor, len(groups) if group_index == 0 else 0, len(group) * 3, 0)
         cursor += 8
@@ -182,12 +180,8 @@ def native_part(data, part, points, faces, texture_sample=None):
             # Strip winding flips on every vertex, including across restart records.
             if face_index % 2:
                 face = (face[1], face[0], face[2])
-            for corner, (index, (u, v)) in enumerate(face):
+            for corner, index in enumerate(face):
                 # The GS strip restart bit suppresses the preceding record's triangle.
-                texture, color, tex_u, tex_v = texture_sample or (
-                    TEXTURE, 0x80808080,
-                    round(1020 * min(1, max(0, u))), round(1020 * min(1, max(0, 1 - v))),
-                )
                 flags = texture if not face_index and not corner else int(corner != 0 and face_index != 0)
                 struct.pack_into("<II4H", data, cursor, flags, color, tex_u, tex_v, ids[index] * 16, ids[index] * 16)
                 cursor += 16
@@ -208,33 +202,10 @@ def hide_accessories(data):
         data[position:position + count * 16] = bytes(count * 16)
 
 
-def skin_texture(original, directory):
-    result = bytearray(original)
-    offset = 4 * struct.unpack_from("<I", result, 12)[0]
-    resolution = 256
-    kind, flags, fmt, words = struct.unpack_from("<HBBI", result, offset)
-    palette, width, height, x, y, w16, h = struct.unpack_from("<7H", result, offset + 18)
-    if (kind, flags & 1, fmt, palette, width, height, x, y, w16, h) != (0x42, 1, 1, 130, 16, 16, 128, 0, 128, 256):
-        raise ValueError("Unexpected body texture layout.")
-    source = bpy.data.images.load(str(directory / "skin-albedo.png"), check_existing=True)
-    source.scale(resolution, resolution)
-    pixels = source.pixels[:]
-    start = offset + words * 4
-    for index in range(256):
-        red, green, blue = (index >> 5) * 255 // 7, ((index >> 2) & 7) * 255 // 7, (index & 3) * 255 // 3
-        swizzled = (index & 0xe7) | ((index & 8) << 1) | ((index & 16) >> 1)
-        struct.pack_into("<4B", result, offset + 128 + swizzled * 4, red, green, blue, 128)
-    for row in range(resolution):
-        for column in range(resolution):
-            cell = 4 * ((resolution - 1 - row) * resolution + column)
-            r, g, b = pixels[cell:cell + 3]
-            result[start + row * resolution + column] = round(r * 7) * 32 + round(g * 7) * 4 + round(b * 3)
-    return result
-
-
-def replace_body(original, clip, directory, label, mesh_cache, embedded=False):
+def replace_body(original, clip, directory, label, mesh_cache):
     parts = bind_parts(original, clip)
-    sample = struct.unpack_from("<II2H", original, parts[0][3] + 16) if embedded else None
+    # Keep the game's chosen texture and palette for each equipment or scene variant.
+    sample = struct.unpack_from("<II2H", original, parts[0][3] + 16)
     key = tuple((vertex - packet, capacity, tuple(palette), tuple(tuple(centers[name]) for name in palette))
                 for _, vertex, _, packet, capacity, _, palette, centers in parts)
     if key in mesh_cache:
@@ -333,7 +304,7 @@ def encode_changed_window(source, original, tokens, start, replacement):
 
 
 def patch_disc(args):
-    names = {f"data/battle/{target}.{extension}" for target in TARGETS for extension in ("tmd", "tms")}
+    names = {f"data/battle/{target}.tmd" for target in TARGETS}
     names |= {f"data/battle/{motion}.mov" for motion, _ in TARGETS.values()}
     decoder = motion_tools.load_decoder(args.decoder)
     compressed_scenes = tuple(scene.replace("/aa_pam/", "/").removesuffix(".pam") + ".lzs" for scene in SCENES)
@@ -356,7 +327,6 @@ def patch_disc(args):
                 archive = contents[f"data/battle/{motion}.mov"]
                 clips[motion] = motion_tools.decode_clips(archive, decoder, {rest})[rest]
             patches[path + ".tmd"] = replace_body(contents[path + ".tmd"], clips[motion], args.donor, target, mesh_cache)
-            patches[path + ".tms"] = skin_texture(contents[path + ".tms"], args.donor)
         if args.include_scenes:
             replacement = None
             for scene, compressed_scene in zip(SCENES, compressed_scenes):
@@ -365,7 +335,7 @@ def patch_disc(args):
                 local_offset = embedded_offset(scene_data, scene)
                 if replacement is None:
                     replacement = replace_body(scene_data[local_offset:local_offset + EMBEDDED_SIZE],
-                                               clips["fsharon"], args.donor, "Embedded Sharon", mesh_cache, embedded=True)
+                                               clips["fsharon"], args.donor, "Embedded Sharon", mesh_cache)
                 embedded[disc_offset + local_offset] = replacement
                 if compressed_scene in index:
                     source_bytes = disc_tools.read_at(source, *index[compressed_scene])

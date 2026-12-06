@@ -137,11 +137,12 @@ The original ISO is read-only. Keep the output and any game captures local.
 blender --background --python-exit-code 1 --python tools/import-sharon-model.py -- your-disc.iso local/character-study/makehuman local/legaia2-decomp/tools/mov_tool.py local/sharon-model.iso --include-scenes
 ```
 
-The standalone models and their equipment variants use replacements for mesh
-and skin texture. The optional scene import matches 42 copies of the same
+The standalone models and their equipment variants use replacement meshes.
+They sample each original variant's skin palette, as do the embedded models.
+The optional scene import matches 42 copies of the same
 embedded model against its SHA-256, including Camp and Demiurge Tower. It
 patches the matching compressed field resources and preserves unrelated
-content. These embedded models sample the original palette for skin shading.
+content.
 Use a separate test card to validate a modded disc with the Windows executable's
 explicit `--disc` and `--memcard` arguments.
 
