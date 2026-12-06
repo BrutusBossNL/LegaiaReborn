@@ -30,7 +30,8 @@ try {
             'tools/render-skin-study.py', 'tools/build-portrait-rig.py', 'tools/retarget-portrait-motion.py',
             'tools/build-resource-pack.py', 'tools/import-character-model.py',
             'patches/mystics-f1-menu.patch', 'patches/mystics-party-cheats.patch',
-            'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch', 'tests/MysticsMenuTests.cpp')
+            'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch',
+            'patches/mystics-party-editor.patch', 'tests/MysticsMenuTests.cpp')
         if ($path -cnotin $extraSource -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"

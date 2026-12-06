@@ -16,6 +16,15 @@ each new language. The Dutch line was verified in the Windows port.
 The launcher's Original graphics profile uses the text-only packs and
 disables imported models. Graphics and text language remain independent.
 
+A local translated ISO in `userdata/translations/<code>.iso` takes
+precedence over the smaller packs for that language. The game checks the
+US boot ELF fingerprint and preserves the original disc path in Settings.
+A `<code>-preview.iso` variant appears as a preview. The local Spanish
+preview imports 48 field archives and 20 battle script files from
+checksum-verified ranges of JinK's update. It retains the original ISO
+layout and boot ELF. Menus and unverified or larger archives are outside
+the preview's coverage.
+
 ## What the US disc contains
 
 A read-only inspection of SLUS-20414 decompressed the Nohl field archive
@@ -35,7 +44,14 @@ video need their own handling.
 
 JinK's Spanish patch demonstrates translated dialogue, menus and font
 graphics for the US Undub. Its xdelta is for that modified input and its
-compatibility with the original US disc and Mystics is unverified.
+standard xdelta verification rejected the stock US disc. Analysis of the
+patched windows checks each target Adler-32 value from the VCDIFF stream
+before taking bytes. Resources with different sector allocations or any
+unverified overlapping windows were excluded from the Spanish preview.
+The original US image SHA-256 was
+`9fa056d862ea59c187827723da00923b9935330e8ee09abdecb3b6714a725b7c`.
+The October 16 patch SHA-256 was
+`f9a8d265f97c2afab2cbae4d5d61aa2df89cd8d14fc6192ec4bca78fda42fefa`.
 [Author's Spanish patch announcement](https://www.elotrolado.net/hilo_algunas-traducciones-de-juegos_2470501_s6300)
 
 ## Build a local Nohl text pack

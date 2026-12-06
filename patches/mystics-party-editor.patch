@@ -1,0 +1,615 @@
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index 90dfa5e..3692d59 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -121,7 +121,10 @@ constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::sp
+     Command::ui_language, Command::game_language, Command::quit};
+ constexpr Command kCheats[] = {Command::resume, Command::random_encounters, Command::always_escape,
+     Command::cheat_character, Command::cheat_max_hp, Command::cheat_max_mp,
+-    Command::cheat_infinite_hp, Command::cheat_infinite_mp, Command::cheat_cash, Command::cheat_xp, Command::quit};
++    Command::cheat_infinite_hp, Command::cheat_infinite_mp, Command::cheat_cash, Command::cheat_xp, Command::cheat_prevent_ko, Command::quit};
++constexpr Command kParty[] = {Command::resume, Command::cheat_character, Command::stat_hp, Command::stat_mp,
++    Command::stat_ap, Command::stat_str, Command::stat_agl, Command::stat_cha, Command::stat_int, Command::stat_men,
++    Command::stat_def_high, Command::stat_def_low, Command::quit};
+ struct PlayerTab {
+     const char *label;
+     const Command *commands;
+@@ -131,7 +134,7 @@ template <std::size_t N>
+ constexpr PlayerTab tab(const char *label, const Command (&commands)[N]) {
+     return {label, commands, static_cast<int>(N)};
+ }
+-constexpr PlayerTab kPlayerTabs[] = {tab("Video", kVideo), tab("Audio & Input", kAudioInput), tab("Cheats", kCheats)};
++constexpr PlayerTab kPlayerTabs[] = {tab("Video", kVideo), tab("Audio & Input", kAudioInput), tab("Cheats", kCheats), tab("Party", kParty)};
+ constexpr int kPlayerTabCount = sizeof(kPlayerTabs) / sizeof(kPlayerTabs[0]);
+ constexpr int kMaxPlayerRows = sizeof(kVideo) / sizeof(kVideo[0]);
+ constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
+@@ -208,8 +211,9 @@ std::pair<std::string, std::string> player_entry(Command c, const Values &v, boo
+     case Command::ui_language: return {"UI Language", languages::name(v.ui_language)};
+     case Command::game_language: {
+         auto language = std::string(languages::name(v.game_language));
++        if (v.game_language_preview) language += " (" + std::string(languages::text("Preview", v.ui_language)) + ")";
+         if (!v.game_language_present) language += " (" + std::string(languages::text("No pack", v.ui_language)) + ")";
+-        else if (v.game_language_pending) language += " (" + std::string(languages::text("Restart", v.ui_language)) + ")";
++        else if (v.game_language_pending && !v.game_language_preview) language += " (" + std::string(languages::text("Restart", v.ui_language)) + ")";
+         return {"Game Language", language};
+     }
+     case Command::always_escape: return {"Always Escape", v.always_escape ? "On" : "Off"};
+@@ -226,8 +230,26 @@ std::pair<std::string, std::string> player_entry(Command c, const Values &v, boo
+         return {label, !v.cheats_available ? "Unavailable" :
+             (v.cheat_mask & ps2::reborn::member_option(v.cheat_character, option)) ? "On" : "Off"};
+     }
++    case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
++    case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
++    case Command::stat_def_high: case Command::stat_def_low: {
++        const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
++        const auto value = v.party_values[stat];
++        const auto max = value >> 16;
++        std::string shown = max ? std::to_string(value & 65535u) + " / " + std::to_string(max) : "--";
++        if (stat <= ps2::reborn::ap && max) {
++            const auto infinite = stat == ps2::reborn::ap ? ps2::reborn::infinite_ap(v.cheat_character) :
++                ps2::reborn::member_option(v.cheat_character, stat + 2);
++            shown += (v.cheat_mask & infinite) ? "  [X] INF" : "  [ ] INF";
++        }
++        if (v.editing_stat == static_cast<int>(stat))
++            shown = "[" + v.stat_input + "_] / " + std::to_string(max);
++        return {ps2::reborn::stat_names[stat], shown};
++    }
+     case Command::cheat_xp:
+         return {"EXP multiplier", !v.cheats_available ? "Unavailable" : std::to_string(v.xp_factor) + "x"};
++    case Command::cheat_prevent_ko:
++        return {"Prevent KO", !v.cheats_available ? "Unavailable" : (v.cheat_mask & ps2::reborn::prevent_ko) ? "On" : "Off"};
+     case Command::cheat_cash:
+         return {"Unlimited Cash", !v.cheats_available ? "Unavailable" :
+             (v.cheat_mask & ps2::reborn::cash) ? "On" : "Off"};
+@@ -353,7 +375,10 @@ Command Menu::side() const {
+     case Command::random_encounters: case Command::always_escape:
+     case Command::cheat_character: case Command::cheat_max_hp: case Command::cheat_max_mp:
+     case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
+-    case Command::ui_language: case Command::game_language: case Command::cheat_xp: return c;
++    case Command::ui_language: case Command::game_language: case Command::cheat_xp:
++    case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
++    case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
++    case Command::stat_def_high: case Command::stat_def_low: case Command::cheat_prevent_ko: return c;
+     default: return Command::none;
+     }
+ }
+@@ -520,8 +545,11 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+     const Theme &t = kPlayerTheme;
+     const auto language = values.ui_language;
+     const auto tr = [language](std::string_view word) { return std::string(languages::text(word, language)); };
+-    const auto title = tr("Settings");
+-    const auto kHint = tr("Tab / LB RB: tabs   Enter / A: select   Esc / B: close");
++    const auto title = tr(player_tab_ == 3 ? "Party" : "Settings");
++    const auto kHint = player_tab_ == 3
++        ? tr(values.editing_stat >= 0 ? "Type a number or use D-pad. Enter / A saves."
++                               : "Enter / A: edit   I / Y or right-click: infinite")
++        : tr("Tab / LB RB: tabs   Enter / A: select   Esc / B: close");
+     constexpr int kNameChars = 31, kValueChars = 28;
+     const std::string controller = values.controller.empty() ? "No controller connected" : "Controller: " + values.controller;
+     const int chars = std::max({static_cast<int>(kHint.size()), 3 + kNameChars + kValueChars, static_cast<int>(std::min<std::size_t>(controller.size(), 46))});
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index 2bf625b..1b4f8e9 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -22,7 +22,8 @@ enum class Command {
+     // the player's settings menu of a standalone game (host/settings.hpp), left and right go through the values
+     resolution, aspect, display_mode, vsync, volume, renderer, anti_blur, speedup, antialias, fsr, hd_textures, random_encounters, always_escape,
+     cheat_character, cheat_max_hp, cheat_max_mp, cheat_infinite_hp, cheat_infinite_mp, cheat_cash,
+-    ui_language, game_language, cheat_xp
++    ui_language, game_language, cheat_xp,
++    stat_hp, stat_mp, stat_ap, stat_str, stat_agl, stat_cha, stat_int, stat_men, stat_def_high, stat_def_low, cheat_prevent_ko
+ };
+
+ // What the entries show; the window fills it in before each drawing.
+@@ -43,8 +44,12 @@ struct Values {
+     // the settings menu (player layout)
+     bool random_encounters = true, always_escape = false;
+     int ui_language = 0, game_language = 0;
+-    bool game_language_present = true, game_language_pending = false;
++    bool game_language_present = true, game_language_pending = false, game_language_preview = false;
+     unsigned xp_factor = 1;
++    std::array<std::uint32_t, ps2::reborn::stat_count> party_values{};
++    int editing_stat = -1;
++    std::string stat_input;
++
+     std::uint32_t cheat_mask = 0;
+     unsigned cheat_character = 0;
+     bool cheats_available = false;
+diff --git a/host/reborn_languages.hpp b/host/reborn_languages.hpp
+index d23fad2..93500c0 100644
+--- a/host/reborn_languages.hpp
++++ b/host/reborn_languages.hpp
+@@ -15,9 +15,11 @@ inline std::string_view text(std::string_view english, int language) {
+     {"Settings", "Einstellungen", "Parametres", "Instellingen", "Ajustes"},
+     {"Video", "Video", "Video", "Beeld", "Video"},
+     {"Audio & Input", "Ton & Eingabe", "Son & commandes", "Geluid & bediening", "Audio y controles"},
++    {"Party", "Gruppe", "Equipe", "Partij", "Grupo"},
+     {"Cheats", "Cheats", "Triches", "Cheats", "Trucos"},
+     {"UI Language", "Menuesprache", "Langue de l'interface", "Menutaal", "Idioma de la interfaz"},
+     {"Game Language", "Spielsprache", "Langue du jeu", "Speltaal", "Idioma del juego"},
++    {"Preview", "Vorschau", "Apercu", "Proefversie", "Vista previa"},
+     {"No pack", "Kein Paket", "Pack absent", "Geen pakket", "Sin paquete"},
+     {"Restart", "Neustart", "Redemarrer", "Herstart", "Reiniciar"},
+     {"Return to game", "Zurueck zum Spiel", "Retour au jeu", "Terug naar het spel", "Volver al juego"},
+diff --git a/host/settings.cpp b/host/settings.cpp
+index 2ea5f6c..fb94972 100644
+--- a/host/settings.cpp
++++ b/host/settings.cpp
+@@ -1,4 +1,7 @@
+ #include "settings.hpp"
++#include "ps2/reborn_cheats.hpp"
++#include "ps2/disc.hpp"
++#include <charconv>
+
+ #include "keymap.hpp"
+ #include "ps2/os.hpp"
+@@ -150,6 +153,14 @@ void load_settings() {
+                 else g_settings.game_language = language;
+             }
+         }
++        else if (name == "reborn_cheats" || name == "reborn_xp") {
++            unsigned parsed = 0;
++            const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
++            if (result.ec == std::errc{} && result.ptr == value.data() + value.size()) {
++                if (name == "reborn_cheats") g_settings.reborn_cheat_mask = parsed & ((1u << 27) - 1);
++                else if (parsed < ps2::reborn::xp_factors.size()) g_settings.reborn_xp_choice = parsed;
++            }
++        }
+         else if (name == "always_escape") g_settings.always_escape = value == "on";
+         else if (name == "hd_textures") g_settings.hd_textures = value == "on";
+         else if (name == "text") g_settings.sharp_2d = std::clamp(number, 0, 2);
+@@ -182,10 +193,29 @@ static fs::path language_pack(int language) {
+     return ps2::os::path(g_standalone.user_dir) / "translations" / (std::string(language_code(language)) + ".rbp");
+ }
+
++static fs::path language_disc(int language, bool preview) {
++    return ps2::os::path(g_standalone.user_dir) / "translations" /
++        (std::string(language_code(language)) + (preview ? "-preview.iso" : ".iso"));
++}
++
++bool has_language_preview(int language) {
++    std::error_code error;
++    return language != 0 && !fs::is_regular_file(language_disc(language, false), error) &&
++        fs::is_regular_file(language_disc(language, true), error);
++}
++
++static bool compatible_language_disc(const fs::path &path) {
++    if (!is_the_game(path) || !ps2::disc::open(ps2::os::utf8(path))) return false;
++    std::vector<std::uint8_t> elf;
++    std::string program, why;
++    return ps2::disc::read_boot_elf(program, elf, why) && ps2::reborn::matches_us_boot(elf);
++}
++
+ bool has_game_language(int language) {
+     std::error_code error;
+     const auto combined = ps2::os::path(g_standalone.user_dir) / "models" / (std::string(language_code(language)) + ".rbp");
+-    return language == 0 || (ps2::os::env("REBORN_DISABLE_MODELS") != "1" && fs::is_regular_file(combined, error)) || fs::is_regular_file(language_pack(language), error);
++    return language == 0 || fs::is_regular_file(language_disc(language, false), error) ||
++        has_language_preview(language) || (ps2::os::env("REBORN_DISABLE_MODELS") != "1" && fs::is_regular_file(combined, error)) || fs::is_regular_file(language_pack(language), error);
+ }
+ Settings &current() { return g_settings; }
+
+@@ -261,6 +291,8 @@ bool save() {
+          << "random_encounters = " << (s.no_random_encounters ? "off" : "on") << "\n"
+          << "ui_language = " << language_code(s.ui_language) << "\n"
+          << "game_language = " << language_code(s.game_language) << "\n"
++         << "reborn_cheats = " << s.reborn_cheat_mask << "\n"
++         << "reborn_xp = " << s.reborn_xp_choice << "\n"
+          << "always_escape = " << (s.always_escape ? "on" : "off") << "\n"
+          << "hd_textures = " << (s.hd_textures ? "on" : "off") << "\n"
+          << "text = " << s.sharp_2d << "\n"
+@@ -346,10 +378,26 @@ bool prepare(int &argc, char **&argv) {
+
+     const auto combined = user / "models" / (std::string(language_code(g_settings.game_language)) + ".rbp");
+     const bool models_enabled = ps2::os::env("REBORN_DISABLE_MODELS") != "1";
+-    if (models_enabled && fs::is_regular_file(combined, error)) {
++    std::string active_disc = g_settings.disc;
++    if (g_settings.game_language != 0) {
++        for (const bool preview : {false, true}) {
++            const auto path = language_disc(g_settings.game_language, preview);
++            if (!fs::is_regular_file(path, error)) continue;
++            if (!compatible_language_disc(path)) {
++                std::fprintf(stderr, "[reborn] Language disc has an incompatible boot executable.\n");
++                continue;
++            }
++            active_disc = ps2::os::utf8(path);
++            g_settings.game_language_now = g_settings.game_language;
++            break;
++        }
++    }
++    if (active_disc != g_settings.disc) {
++        std::fprintf(stderr, "[reborn] Using local language disc: %s\n", active_disc.c_str());
++    } else if (models_enabled && fs::is_regular_file(combined, error)) {
+         g_settings.game_language_now = g_settings.game_language;
+         ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(combined));
+-    } else if (g_settings.game_language != 0 && has_game_language(g_settings.game_language)) {
++    } else if (g_settings.game_language != 0 && fs::is_regular_file(language_pack(g_settings.game_language), error)) {
+         g_settings.game_language_now = g_settings.game_language;
+         ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(language_pack(g_settings.game_language)));
+     }
+@@ -371,6 +419,8 @@ bool prepare(int &argc, char **&argv) {
+         ps2::os::set_env("PS2_TITLE_EXTRA_TEXT", g_standalone.title_extra_text);
+     if (ps2::os::env("PS2_ANTI_BLUR").empty()) ps2::os::set_env("PS2_ANTI_BLUR", s.anti_blur ? "1" : "0");
+     ps2::set_gameplay_assists(g_standalone.gameplay_flags, s.no_random_encounters, s.always_escape);
++    ps2::set_reborn_cheats(s.reborn_cheat_mask);
++    ps2::reborn::xp_factor.store(ps2::reborn::xp_factors[s.reborn_xp_choice], std::memory_order_relaxed);
+     g_settings.hd_textures_now = s.hd_textures;
+     if (s.hd_textures && ps2::os::env("PS2_TEX_OVERRIDES").empty() && ps2::os::env("PS2_TEX_OVERRIDE_DIR").empty()) {
+         const fs::path textures = user / "textures";
+@@ -404,7 +454,7 @@ bool prepare(int &argc, char **&argv) {
+         }
+     }
+
+-    g_args = {argv[0], "--disc", s.disc, "--window", "--game-dir", g_standalone.user_dir, "--quick-dir", g_standalone.user_dir,
++    g_args = {argv[0], "--disc", active_disc, "--window", "--game-dir", g_standalone.user_dir, "--quick-dir", g_standalone.user_dir,
+               "--memcard", ps2::os::utf8(user / "saves" / ps2::os::path(g_standalone.memcard))};
+     if (g_standalone.aspect_flag) {
+         char hex[16];
+diff --git a/host/settings.hpp b/host/settings.hpp
+index 25a4e30..afc5d25 100644
+--- a/host/settings.hpp
++++ b/host/settings.hpp
+@@ -38,6 +38,8 @@ enum Renderer { kRendererAuto = 0, kRendererVulkan, kRendererOpenGL, kRendererSo
+ struct Settings {
+     int ui_language = 0, game_language = 0;
+     int game_language_now = 0;
++    unsigned reborn_cheat_mask = 0;
++    unsigned reborn_xp_choice = 0;
+     std::string disc;        // the disc image last used
+     int resolution = 1;      // index into kResolutions
+     bool widescreen = true;  // 16:9 (the game's widescreen patches on) or 4:3
+@@ -75,6 +77,7 @@ struct Standalone {
+
+ Standalone &standalone();
+ bool has_game_language(int language);
++bool has_language_preview(int language);
+ const char *language_code(int language);
+ Settings &current();
+ // the player sees the settings menu and none of the developer's keys
+diff --git a/host/window.cpp b/host/window.cpp
+index 7f041ed..8500333 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -935,8 +935,24 @@ void apply_inner_scale(const pcsettings::Settings &s) {
+ }
+
+ unsigned g_cheat_character = 0;
+-unsigned g_xp_choice = 0;
+-std::uint32_t g_cheat_mask = 0;
++int g_edit_stat = -1;
++std::string g_stat_input;
++bool g_stat_replace = false;
++
++std::uint32_t party_value(unsigned stat) {
++    return ps2::reborn::stat_snapshot[g_cheat_character][stat].load(std::memory_order_relaxed);
++}
++
++bool change_cheat_mask(std::uint32_t bit) {
++    auto &mask = pcsettings::current().reborn_cheat_mask;
++    mask ^= bit;
++    if (!pcsettings::save()) {
++        mask ^= bit;
++        return false;
++    }
++    ps2::set_reborn_cheats(mask);
++    return true;
++}
+
+ void player_values(quickmenu::Values &v) {
+     const pcsettings::Settings &s = pcsettings::current();
+@@ -962,11 +978,16 @@ void player_values(quickmenu::Values &v) {
+     v.ui_language = s.ui_language;
+     v.game_language = s.game_language;
+     v.game_language_present = pcsettings::has_game_language(s.game_language);
++    v.game_language_preview = pcsettings::has_language_preview(s.game_language);
+     v.game_language_pending = s.game_language != s.game_language_now;
+     v.cheats_available = ps2::reborn_cheats_available();
+     v.cheat_character = g_cheat_character;
+-    v.cheat_mask = g_cheat_mask;
+-    v.xp_factor = ps2::reborn::xp_factors[g_xp_choice];
++    v.cheat_mask = s.reborn_cheat_mask;
++    v.xp_factor = ps2::reborn::xp_factors[s.reborn_xp_choice];
++    v.editing_stat = g_edit_stat;
++    v.stat_input = g_stat_input;
++    for (unsigned stat = 0; stat < v.party_values.size(); ++stat)
++        v.party_values[stat] = party_value(stat);
+     v.hd_textures = s.hd_textures ? "On" : "Off";
+     if (s.hd_textures && s.renderer == pcsettings::kRendererSoftware) v.hd_textures += " (GPU required)";
+     else if (s.hd_textures != s.hd_textures_now) v.hd_textures += " (next start)";
+@@ -1228,6 +1249,7 @@ void open_menu(const char *why) {
+ }
+
+ void close_menu(const char *why) {
++    g_edit_stat = -1;
+     if (!g_menu.is_open()) return;
+     g_menu.close();
+     g_block_input[0] = g_block_input[1] = true;
+@@ -1323,11 +1345,30 @@ void menu_command(quickmenu::Command c, int step) {
+         menu_paint();
+         return;
+     }
++    if (g_menu.player() && c >= Command::stat_hp && c <= Command::stat_def_low) {
++        const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
++        const auto value = party_value(stat);
++        if (ps2::reborn_cheats_available() && (value >> 16)) {
++            g_edit_stat = static_cast<int>(stat);
++            g_stat_input = std::to_string(value & 65535u);
++            g_stat_replace = true;
++        }
++        menu_paint();
++        return;
++    }
++    if (g_menu.player() && c == Command::cheat_prevent_ko) {
++        if (ps2::reborn_cheats_available()) change_cheat_mask(ps2::reborn::prevent_ko);
++        menu_paint();
++        return;
++    }
+     if (g_menu.player() && c == Command::cheat_xp) {
+         const auto count = static_cast<int>(ps2::reborn::xp_factors.size());
+         if (ps2::reborn_cheats_available()) {
+-            g_xp_choice = (static_cast<int>(g_xp_choice) + count + step) % count;
+-            ps2::reborn::xp_factor.store(ps2::reborn::xp_factors[g_xp_choice], std::memory_order_relaxed);
++            auto &choice = pcsettings::current().reborn_xp_choice;
++            const auto old_choice = choice;
++            choice = (static_cast<int>(choice) + count + step) % count;
++            if (!pcsettings::save()) choice = old_choice;
++            ps2::reborn::xp_factor.store(ps2::reborn::xp_factors[choice], std::memory_order_relaxed);
+         }
+         menu_paint();
+         return;
+@@ -1339,8 +1380,7 @@ void menu_command(quickmenu::Command c, int step) {
+                 g_cheat_character = (g_cheat_character + members.size() + step) % members.size();
+             } else {
+                 const auto option = static_cast<unsigned>(c) - static_cast<unsigned>(Command::cheat_max_hp);
+-                g_cheat_mask ^= c == Command::cheat_cash ? cash : member_option(g_cheat_character, option);
+-                ps2::set_reborn_cheats(g_cheat_mask);
++                change_cheat_mask(c == Command::cheat_cash ? cash : member_option(g_cheat_character, option));
+             }
+         }
+         menu_paint();
+@@ -1408,6 +1448,9 @@ void menu_command(quickmenu::Command c, int step) {
+     case Command::cheat_character: case Command::cheat_max_hp: case Command::cheat_max_mp:
+     case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
+     case Command::ui_language: case Command::game_language: case Command::cheat_xp:
++    case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
++    case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
++    case Command::stat_def_high: case Command::stat_def_low: case Command::cheat_prevent_ko:
+         break;  // the settings menu's (player_command)
+     case Command::quit:
+         std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
+@@ -1474,6 +1517,66 @@ bool menu_event(const SDL_Event &e) {
+         else close_menu(why);
+     };
+     if (g_menu.capturing()) return capture_event(e);
++    const auto toggle_infinite = [] {
++        const Command c = g_menu.side();
++        if (!ps2::reborn_cheats_available() || c < Command::stat_hp || c > Command::stat_ap) return false;
++        const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
++        const auto bit = stat == ps2::reborn::ap ? ps2::reborn::infinite_ap(g_cheat_character) :
++            ps2::reborn::member_option(g_cheat_character, stat + 2);
++        change_cheat_mask(bit);
++        menu_paint();
++        return true;
++    };
++    if (g_edit_stat >= 0) {
++        const int cap = static_cast<int>(party_value(g_edit_stat) >> 16);
++        const auto adjust = [&](int delta) {
++            g_stat_input = std::to_string(std::clamp(std::atoi(g_stat_input.c_str()) + delta, 1, std::max(cap, 1)));
++            g_stat_replace = false;
++        };
++        const auto confirm = [&] {
++            const int value = std::atoi(g_stat_input.c_str());
++            if (value >= 1 && value <= cap) {
++                ps2::reborn::stat_edits[g_cheat_character][g_edit_stat].store(value, std::memory_order_relaxed);
++                g_edit_stat = -1;
++            }
++        };
++        if (e.type == SDL_KEYDOWN) {
++            const auto k = e.key.keysym.scancode;
++            if (!e.key.repeat && is_menu_key(k)) { close_menu("its key"); return true; }
++            int digit = -1;
++            if (k >= SDL_SCANCODE_1 && k <= SDL_SCANCODE_9) digit = 1 + k - SDL_SCANCODE_1;
++            if (k >= SDL_SCANCODE_KP_1 && k <= SDL_SCANCODE_KP_9) digit = 1 + k - SDL_SCANCODE_KP_1;
++            if (k == SDL_SCANCODE_0 || k == SDL_SCANCODE_KP_0) digit = 0;
++            if (digit >= 0) {
++                if (g_stat_replace) g_stat_input.clear();
++                g_stat_replace = false;
++                if (g_stat_input.size() < 4) g_stat_input += static_cast<char>('0' + digit);
++            } else if (k == SDL_SCANCODE_LEFT || k == SDL_SCANCODE_RIGHT)
++                adjust((k == SDL_SCANCODE_LEFT ? -1 : 1) * ((e.key.keysym.mod & KMOD_SHIFT) ? 10 : 1));
++            else if (k == SDL_SCANCODE_BACKSPACE && !g_stat_input.empty()) {
++                g_stat_input.pop_back();
++                g_stat_replace = false;
++            } else if (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER) confirm();
++            else if (k == SDL_SCANCODE_ESCAPE) g_edit_stat = -1;
++        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
++            switch (e.cbutton.button) {
++            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: adjust(-1); break;
++            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: adjust(1); break;
++            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: adjust(-100); break;
++            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: adjust(100); break;
++            case SDL_CONTROLLER_BUTTON_A: confirm(); break;
++            case SDL_CONTROLLER_BUTTON_B: g_edit_stat = -1; break;
++            default: break;
++            }
++        } else if (e.type == SDL_MOUSEBUTTONDOWN) {
++            if (e.button.button == SDL_BUTTON_LEFT) confirm();
++            if (e.button.button == SDL_BUTTON_RIGHT) g_edit_stat = -1;
++        } else if (e.type != SDL_MOUSEWHEEL && e.type != SDL_CONTROLLERAXISMOTION && e.type != SDL_KEYUP &&
++                   e.type != SDL_MOUSEMOTION && e.type != SDL_MOUSEBUTTONUP && e.type != SDL_CONTROLLERBUTTONUP) return false;
++        if (e.type == SDL_MOUSEWHEEL) adjust(e.wheel.y);
++        menu_paint();
++        return true;
++    }
+     switch (e.type) {
+     case SDL_KEYDOWN: {
+         const SDL_Scancode k = e.key.keysym.scancode;
+@@ -1481,6 +1584,7 @@ bool menu_event(const SDL_Event &e) {
+             close_menu("its key");
+             return true;
+         }
++        if (!e.key.repeat && k == SDL_SCANCODE_I && toggle_infinite()) return true;
+         switch (k) {
+         case SDL_SCANCODE_UP: case SDL_SCANCODE_W: move(-1); break;
+         case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: move(1); break;
+@@ -1521,6 +1625,7 @@ bool menu_event(const SDL_Event &e) {
+         case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: side(1); break;
+         case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: if (g_menu.switch_tab(-1)) menu_paint(); break;
+         case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: if (g_menu.switch_tab(1)) menu_paint(); break;
++        case SDL_CONTROLLER_BUTTON_Y: toggle_infinite(); break;
+         case SDL_CONTROLLER_BUTTON_A: menu_command(g_menu.choose(), 1); break;  // Cross (the bottom button)
+         case SDL_CONTROLLER_BUTTON_B: back("Circle"); break;              // Circle (the right one)
+         case SDL_CONTROLLER_BUTTON_GUIDE: close_menu("the Guide button"); break;
+@@ -1543,7 +1648,7 @@ bool menu_event(const SDL_Event &e) {
+         return true;
+     case SDL_MOUSEBUTTONDOWN:
+         if (e.button.button == SDL_BUTTON_LEFT && menu_pointer_select(true)) menu_command(g_menu.choose(), 1);
+-        else if (e.button.button == SDL_BUTTON_RIGHT) back("the right mouse button");
++        else if (e.button.button == SDL_BUTTON_RIGHT && !(menu_pointer_select(true) && toggle_infinite())) back("the right mouse button");
+         return true;
+     case SDL_MOUSEBUTTONUP: return true;
+     case SDL_MOUSEWHEEL:
+diff --git a/runtime/include/ps2/reborn_cheats.hpp b/runtime/include/ps2/reborn_cheats.hpp
+index cb0505e..1e593d5 100644
+--- a/runtime/include/ps2/reborn_cheats.hpp
++++ b/runtime/include/ps2/reborn_cheats.hpp
+@@ -30,6 +30,70 @@ inline bool matches_us_boot(std::span<const std::uint8_t> bytes) {
+     return fingerprint == 0xf47209555618ddf6ull;
+ }
+
++enum Stat : unsigned { hp, mp, ap, str, agl, cha, intel, men, def_high, def_low, stat_count };
++inline constexpr std::array stat_names{"HP", "MP", "AP", "STR", "AGL", "CHA", "INT", "MEN", "DEF High", "DEF Low"};
++inline constexpr std::array<unsigned, stat_count> field_offsets{2, 6, 0x23, 8, 18, 20, 14, 16, 10, 12};
++inline constexpr std::array<unsigned, stat_count> battle_offsets{0x34, 0x38, 0x60, 0x0c, 0x24, 0x28, 0x1c, 0x20, 0x14, 0x18};
++inline constexpr std::uint32_t prevent_ko = 1u << 26;
++constexpr std::uint32_t infinite_ap(unsigned member) { return 1u << (21 + member); }
++inline std::array<std::array<std::atomic<std::uint32_t>, stat_count>, members.size()> stat_snapshot{};
++inline std::array<std::array<std::atomic<unsigned>, stat_count>, members.size()> stat_edits{};
++
++template<class Read8, class Read16, class Read32, class Write8, class Write16, class Write32>
++void apply_party_editor(std::uint32_t mask, Read8 read8, Read16 read16, Read32 read32,
++                        Write8 write8, Write16 write16, Write32 write32) {
++    constexpr std::uint32_t stats = 0x003fb7d0, field_roster = 0x003fdc9c, battle_roster = 0x00314808;
++    if (read16(stats) == 0 || read16(stats) > 9999) return;
++    std::array<bool, members.size()> recruited{};
++    for (unsigned slot = 0; slot < members.size(); ++slot) {
++        const auto id = read8(field_roster + slot);
++        if (id < recruited.size()) recruited[id] = true;
++    }
++    for (unsigned member = 0; member < members.size(); ++member) {
++        const auto field = stats + member * 0x48;
++        std::uint32_t battle = 0;
++        for (unsigned slot = 0; slot < 3; ++slot) {
++            const auto candidate = 0x0041752c + slot * 0xb0;
++            const auto cap = read32(candidate);
++            if (read32(battle_roster + slot * 4) == member && cap != 0 && cap <= 9999) {
++                battle = candidate;
++                break;
++            }
++        }
++        for (unsigned stat = 0; stat < stat_count; ++stat) {
++            const auto faddr = field + field_offsets[stat];
++            const auto baddr = battle + battle_offsets[stat];
++            const auto field_limit = stat == ap ? read8(faddr - 1) : stat <= mp ? read16(faddr - 2) : 999u;
++            const auto battle_limit = battle && stat <= mp ? read32(baddr - 0x34) : field_limit;
++            const auto max = recruited[member] ? std::min(field_limit, battle_limit) : 0u;
++            auto value = battle ? read32(baddr) : stat == ap ? read8(faddr) : read16(faddr);
++            auto edit = stat_edits[member][stat].exchange(0, std::memory_order_relaxed);
++            if (stat == ap && (mask & infinite_ap(member))) edit = max;
++            if (edit && max && max <= 9999) {
++                value = std::min(edit, max);
++                if (stat == ap) write8(faddr, value);
++                else write16(faddr, value);
++                if (battle) write32(baddr, value);
++            }
++            stat_snapshot[member][stat].store((max << 16) | (value & 0xffffu), std::memory_order_relaxed);
++        }
++    }
++}
++
++template<class Read32>
++std::uint32_t protect_battle_hp(std::uint32_t mask, std::uint32_t address, std::uint32_t value, Read32 read32) {
++    constexpr std::uint32_t first = 0x00417560, stride = 0xb0;
++    if (address < first || address > first + 2 * stride || (address - first) % stride != 0 ||
++        static_cast<std::int32_t>(value) > 0) return value;
++    const auto member = read32(0x00314808 + (address - first) / stride * 4);
++    if (member >= members.size()) return value;
++    const auto previous = read32(address);
++    const auto cap = read32(address - 0x34);
++    if (!previous || previous > 9999 || !cap || cap > 9999) return value;
++    if (mask & member_option(member, 2)) return cap;
++    return mask & prevent_ko ? 1u : value;
++}
++
+ struct StatCaps {
+     template<class Read8, class Read16, class Read32, class Write16, class Write32>
+     void apply(std::uint32_t mask, Read8 read8, Read16 read16, Read32 read32, Write16 write16, Write32 write32) {
+diff --git a/runtime/src/memory.cpp b/runtime/src/memory.cpp
+index a2f44bd..7c54087 100644
+--- a/runtime/src/memory.cpp
++++ b/runtime/src/memory.cpp
+@@ -2,6 +2,7 @@
+ #include "ipu/ipu.hpp"
+ #include "vu_micro.hpp"
+ #include "ps2/memory.hpp"
++#include "ps2/reborn_cheats.hpp"
+ #include "ps2/system.hpp"
+
+ #include <atomic>
+@@ -27,6 +28,7 @@ enum class Region { Ram, Scratchpad, Io, Vu, Rom, None };
+ // A watchpoint for porting work: PS2_WATCH=base,len makes every write into
+ // that range of main memory print itself, guest store or bulk copy, with the
+ // frame and the cpu state at the time.
++std::uint32_t g_battle_write_mask = 0;
+ bool g_watch_on = false;
+ std::uint32_t g_watch_base = 0, g_watch_end = 0;
+
+@@ -99,6 +101,14 @@ inline std::uint8_t *spr_at(std::uint32_t a) { return g_spr + (a & (kScratchpadS
+
+ }  // namespace
+
++void reborn_battle_writes(std::uint32_t mask) {
++    constexpr std::uint32_t enabled = reborn::prevent_ko |
++        reborn::member_option(0, 2) | reborn::member_option(1, 2) | reborn::member_option(2, 2) |
++        reborn::member_option(3, 2) | reborn::member_option(4, 2);
++    g_battle_write_mask = mask & enabled;
++    if (!g_watch_on) g_store_ram_end = g_battle_write_mask ? 0x00417560u : kRamSize;
++}
++
+ void st8_other(std::uint32_t a, std::uint8_t v) {
+     if (g_watch_on) [[unlikely]] return st8_watched(a, v);
+     if (scratchpad(a)) { *spr_at(a) = v; return; }
+@@ -112,6 +122,7 @@ void st16_other(std::uint32_t a, std::uint16_t v) {
+ }
+
+ void st32_other(std::uint32_t a, std::uint32_t v) {
++    if (g_battle_write_mask) v = reborn::protect_battle_hp(g_battle_write_mask, physical(a), v, ld32);
+     if (g_watch_on) [[unlikely]] return st32_watched(a, v);
+     if (scratchpad(a)) { store(spr_at(a), v); return; }
+     slow_st32(a, v);
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+index 9926b68..b23c782 100644
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -61,6 +61,8 @@
+
+ namespace ps2 {
+
++void reborn_battle_writes(std::uint32_t mask);
++
+ Cpu g_cpu;
+ Options g_options;
+
+@@ -481,8 +483,10 @@ void vblank() {
+     quick::frame_check();
+     apply_patches(false);
+     if (reborn_cheats_available()) {
+-        g_reborn_caps.apply(g_reborn_cheat_mask.load(std::memory_order_relaxed),
+-            ld8, ld16, ld32, st16, st32);
++        const auto mask = g_reborn_cheat_mask.load(std::memory_order_relaxed);
++        reborn_battle_writes(mask);
++        reborn::apply_party_editor(mask, ld8, ld16, ld32, st8, st16, st32);
++        g_reborn_caps.apply(mask, ld8, ld16, ld32, st16, st32);
+     }
+     track_words();
+     ee::live::frame_tick();   // code windows that settled are translated in the background, finished libraries come in here (docs/gvz.md)

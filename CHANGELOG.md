@@ -4,6 +4,10 @@
 
 ### New
 
+- Add a Party stat editor, Infinite AP and battle HP write protection.
+  Persist per-character toggles, global cheats and XP between launches.
+- Accept local translated ISO variants with the matching US boot ELF.
+  The local Spanish preview covers 48 field archives and 20 battle scripts.
 - Filter magnified opaque 3D textures in Full HD and reinforce local
   contrast in the presentation pass.
 - Add independent F1 menu and game language selection, with a verified

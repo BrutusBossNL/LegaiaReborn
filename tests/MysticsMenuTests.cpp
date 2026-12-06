@@ -44,6 +44,17 @@ void check_party_cheats() {
     assert(memory[battle_maya + 0x34] == 255);
     run(0);
     assert(memory[lang + 4] == 20 && memory[money] == 9999999);
+
+    memory[lang + 0x22] = 100;
+    memory[battle_lang + 0x60] = 5;
+    stat_edits[0][str].store(700);
+    apply_party_editor(infinite_ap(0), read, read, read, write, write, write);
+    assert(memory[lang + 8] == 700 && memory[battle_lang + 0x0c] == 700);
+    assert(memory[battle_lang + 0x60] == 100 && memory[lang + 0x23] == 100);
+    assert(protect_battle_hp(prevent_ko, battle_lang + 0x34, 0, read) == 1);
+    assert(protect_battle_hp(member_option(0, 2), battle_lang + 0x34, 0, read) == 180);
+    assert(protect_battle_hp(prevent_ko, battle_lang + 0x34, 38, read) == 38);
+    assert(protect_battle_hp(prevent_ko, battle_lang + 2 * 0xb0 + 0x34, 0, read) == 0);
 }
 
 void write_bmp(const std::string &path, const quickmenu::Picture &picture) {
@@ -117,7 +128,7 @@ int main(int argc, char **argv) {
     assert(menu.choose() == Command::game_language);
     values.ui_language = 3;
     menu.draw(1920, 1080, values, picture);
-    assert(menu.select_tab_at(picture.x + 5 * picture.width / 6, picture.y + picture.height / 7));
+    assert(menu.select_tab_at(picture.x + 5 * picture.width / 8, picture.y + picture.height / 7));
     assert(menu.choose() == Command::resume);
     menu.move(1);
     assert(menu.side() == Command::random_encounters);
@@ -138,9 +149,21 @@ int main(int argc, char **argv) {
     menu.move(1);
     assert(menu.choose() == Command::cheat_xp);
     menu.move(1);
+    assert(menu.choose() == Command::cheat_prevent_ko);
+    menu.move(1);
     assert(menu.choose() == Command::none && menu.quit_armed());
     assert(menu.switch_tab(1));
     assert(!menu.quit_armed());
+    values.party_values[ps2::reborn::hp] = (180u << 16) | 155u;
+    values.party_values[ps2::reborn::ap] = (100u << 16) | 49u;
+    values.cheat_mask = ps2::reborn::infinite_ap(0);
+    menu.draw(1920, 1080, values, picture);
+    if (argc > 1) write_bmp(std::string(argv[1]) + "/party.bmp", picture);
+    menu.move(2);
+    assert(menu.choose() == Command::stat_hp);
+    menu.move(9);
+    assert(menu.choose() == Command::stat_def_low);
+    assert(menu.switch_tab(1));
     menu.move(1);
     assert(menu.side() == Command::resolution);
 }

@@ -1,7 +1,7 @@
 # Mystics F1 settings
 
 The Windows port's F1 overlay groups settings in **Video**, **Audio & Input**,
-and **Cheats**. Select a tab with the mouse, use **Tab / Shift+Tab**, or use
+**Cheats**, and **Party**. Select a tab with the mouse, use **Tab / Shift+Tab**, or use
 the controller shoulder buttons. Use Up and Down to select a row and Left or
 Right to change a setting. Esc and the controller's back button retain their
 existing behavior. The developer quick menu stays separate.
@@ -19,15 +19,26 @@ Maya, Kazan, Sharon and Ayne. **Max HP** and **Max MP** raise the selected
 member's cap to 9,999. **Infinite HP** and **Infinite MP** refill to the
 current cap. The cheats use the field party values for recruited members.
 The reward patch also checks each active battle slot's character ID and
-refills the matching HP and MP values once per game frame. A KO decided
-during a single battle action is not intercepted. **Unlimited Cash** tops
+refills the matching HP and MP values once per game frame. **Prevent KO**
+guards lethal writes to the US battle party's HP slots, keeping one HP
+when the previous value was positive. Scripted KO effects can use other
+paths. **Unlimited Cash** tops
 up the purse to 9,999,999. **EXP multiplier** offers 1×, 2×, 5×, 10×, 25×
 and 50× on the US build. The translator calls the host hook after the
 game calculates the battle reward and before it stores the result.
-These toggles start off each session.
-The game's save system can save effects such as the resulting cash balance.
+Cheat toggles and the XP multiplier persist per installation in
+`userdata/settings.ini`. A stat edit is applied to the live game after
+the overlay closes. A later game save can preserve fields that the save
+format stores, including the resulting cash balance.
 The runtime checks the US boot executable's size and fingerprint before
 enabling the new options. Item consumption is not modified.
+
+The **Party** tab edits current HP, MP and AP within their displayed
+limits. Select a row and press Enter or A, then type the value or use the
+direction buttons. The controller shoulder buttons step by 100. Press
+I, Y or right-click a resource row to toggle its Infinite checkbox.
+STR, AGL, CHA, INT, MEN, DEF High and DEF Low accept 1 to 999.
+Unrecruited members have no editable values.
 
 ## Reapply after unpacking a fresh Mystics v0.1.2 source package
 
@@ -47,6 +58,7 @@ git apply --no-index --check --ignore-space-change "--directory=$engine" patches
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-cheats.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-resource-overlays.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-reward-xp.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-editor.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already
@@ -66,5 +78,8 @@ In an isolated local Windows play session, keyboard input opened F1, selected
 Lang's Max HP and Infinite HP, and resumed the Nohl dialogue. The game's
 party record changed from 180/180 to 9,999/9,999. Physical controller
 navigation and the other members still need in-game checks. Synthetic
-fixtures cover combat member lookup and EXP reward scaling. Battle
+fixtures cover combat member lookup and EXP reward scaling. Another isolated
+session used F1 to turn on Unlimited Cash and set Lang's STR to 321. Two
+launches of the same installation verified the saved cash toggle and 25× EXP
+setting. Battle
 completion and the EXP result screen still need an in-game check.
