@@ -68,5 +68,38 @@ sidecar and keeps the disc read-only.
 python tools/build-resource-pack.py your-disc.iso local/messages-nl.json local/translations/nl.rbp
 ```
 
-Full-game text catalogs, accented game fonts, battle text writing and
-longer strings are outside the current pack format's supported scope.
+## Build a language mod from a local catalog
+
+The Windows port can open a language ISO built from a contributor's text
+using Python 3.11 or later. This does not depend on a fan patch or an Undub.
+Use the verified original US ISO. The builder opens it read-only and writes
+a separate image of the same size, with the original boot ELF. The output
+directory must already exist and support hard links, for example on NTFS.
+
+```powershell
+python tools/build-language-mod.py export-battle your-disc.iso local/battle-nl.json
+python tools/build-language-mod.py build your-disc.iso local/battle-nl.json local/nl-preview.iso
+```
+
+In the exported catalog fill each desired `text` field. The
+`message` and `line` indices stay fixed. Empty `text` fields keep the
+original line. The exporter found 715 editable lines across 23 battle
+archives on the reviewed disc. The builder rewrites the battle message
+offset table so a replacement can grow within the archive's original
+sector allocation. Printable ASCII is supported. Preserve the existing
+line breaks by replacing each line separately. Review the rendered result
+for fit in the game. Lines containing known separators or unsupported bytes
+stay as they are.
+
+A catalog can also contain field resources under `field`, keyed by their
+archive paths such as `data/field/nor.lzs`. Each field entry uses the
+`offset`, `length` and `text` format described above. Field resources
+require reviewed offsets in the decompressed bytes and retain their original
+line lengths. [Legaia2-Decomp archive layout reference](https://github.com/WeAreTommyBruh/Legaia2-Decomp/tree/7f9640f08f66704893d032ae6e6cdbd0b153171a/tools)
+
+Put the finished `<code>-preview.iso` into the active game's
+`userdata/translations` folder, select the language in F1 and restart the
+game. Codes are `de`, `fr`, `nl` and `es`. Keep the exported source
+catalog and the rebuilt disc local. The exporter covers supported EV battle
+messages. Full field catalogs, game menus, item and Arts names, accented
+glyphs, and video subtitles need separate format support.

@@ -1,0 +1,308 @@
+"""Export battle messages and build a local language ISO for Legaia 2 (US)."""
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import re
+import shutil
+import struct
+import tempfile
+from pathlib import Path
+
+
+DISC_SHA256 = "9fa056d862ea59c187827723da00923b9935330e8ee09abdecb3b6714a725b7c"
+SECTOR = 2048
+MAX_RESOURCE = 16 * 1024 * 1024
+MAX_CATALOG = 8 * 1024 * 1024
+EV_HEADER = struct.Struct("<4sI4sII4sII")
+FIELD = re.compile(r"data/field/[a-z0-9_/]+\.lzs")
+BATTLE = re.compile(r"data/battle/[a-z0-9_/]+\.dat")
+COMPONENT = re.compile(r"[a-z0-9_~-]+")
+
+
+def read_at(stream, offset, length):
+    stream.seek(offset)
+    data = stream.read(length)
+    if len(data) != length:
+        raise ValueError("Unexpected end of image.")
+    return data
+
+
+def iso_extent(record):
+    sector, sector_be, size, size_be = struct.unpack_from("<I4sI4s", record, 2)
+    if sector != int.from_bytes(sector_be, "big") or size != int.from_bytes(size_be, "big"):
+        raise ValueError("Inconsistent ISO directory record.")
+    return sector * SECTOR, size
+
+
+def root_extents(disc):
+    pvd = read_at(disc, 16 * SECTOR, SECTOR)
+    if pvd[:7] != b"\x01CD001\x01":
+        raise ValueError("Unsupported ISO volume.")
+    offset, size = iso_extent(pvd[156:190])
+    if not 0 < size <= SECTOR * 16:
+        raise ValueError("Unsupported root directory size.")
+    root = read_at(disc, offset, size)
+    wanted = {"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN"}
+    entries = {}
+    cursor = 0
+    while cursor < len(root):
+        length = root[cursor]
+        if length == 0:
+            cursor += SECTOR - cursor % SECTOR
+            continue
+        record = root[cursor:cursor + length]
+        if len(record) < 34 or cursor % SECTOR + length > SECTOR or not 1 <= record[32] <= len(record) - 33:
+            raise ValueError("Malformed ISO directory entry.")
+        name = record[33:33 + record[32]].decode("ascii").split(";")[0].upper()
+        if name in wanted:
+            if name in entries or record[25] & 0x82:
+                raise ValueError("Unexpected archive extent.")
+            entries[name] = iso_extent(record)
+        cursor += length
+    if entries.keys() != wanted:
+        raise ValueError("Disc is missing its archive volume.")
+    return entries
+
+
+def archive_index(disc):
+    extents = root_extents(disc)
+    directory_offset, directory_size = extents["FS.DIR"]
+    if not 16 <= directory_size <= 1024 * 1024:
+        raise ValueError("Invalid archive directory size.")
+    directory = bytearray(read_at(disc, directory_offset, directory_size))
+    version, extensions, table = struct.unpack_from("<IHH", directory)
+    if version != 2 or not 16 + 4 * extensions <= table <= len(directory) - 16:
+        raise ValueError("Invalid archive directory header.")
+    key = (0x6E6B7270 * (extensions ^ table)) & 0xffffffff
+    for offset in range(16, len(directory) - 3, 4):
+        word, = struct.unpack_from("<I", directory, offset)
+        struct.pack_into("<I", directory, offset, word ^ key)
+        key = (key * 5 + 1) & 0xffffffff
+
+    def name_at(offset, length, allow_empty=False):
+        name = directory[offset:offset + length][::-1].rstrip(b"\0").decode("ascii").lower()
+        if not (allow_empty and not name) and not COMPONENT.fullmatch(name):
+            raise ValueError("Invalid archive path component.")
+        return name
+
+    suffixes = [name_at(16 + 4 * i, 4, allow_empty=True) for i in range(extensions)]
+    parts = []
+    virtual = 0
+    for name in ("FS.BIN", "FS1.BIN", "FS2.BIN"):
+        physical, size = extents[name]
+        if not size or size % SECTOR:
+            raise ValueError("Archive volume is not sector aligned.")
+        parts.append((virtual, virtual + size // SECTOR, physical))
+        virtual += size // SECTOR
+
+    index = {}
+    seen = set()
+
+    def walk(cursor, prefix, end, depth):
+        if depth > 16 or cursor + 16 > end:
+            raise ValueError("Invalid archive directory tree.")
+        directories, files, count = struct.unpack_from("<HHI", directory, cursor + 8)
+        cursor += 16
+        subtree_end = cursor + count * 16
+        if subtree_end > end or cursor + files * 16 > subtree_end:
+            raise ValueError("Invalid archive subtree size.")
+        for offset in range(cursor, cursor + files * 16, 16):
+            suffix, sectors, start = struct.unpack_from("<HHI", directory, offset + 8)
+            if suffix >= len(suffixes) or start + sectors > virtual:
+                raise ValueError("Invalid archive file entry.")
+            name = prefix + name_at(offset, 8)
+            if suffixes[suffix]:
+                name += "." + suffixes[suffix]
+            if name in seen:
+                raise ValueError("Duplicate archive file name.")
+            seen.add(name)
+            if sectors and (BATTLE.fullmatch(name) or FIELD.fullmatch(name)):
+                for first, last, physical in parts:
+                    if first <= start < start + sectors <= last and sectors * SECTOR <= MAX_RESOURCE:
+                        index[name] = (physical + (start - first) * SECTOR, sectors * SECTOR)
+                        break
+        cursor += files * 16
+        for _ in range(directories):
+            if cursor + 16 > subtree_end:
+                raise ValueError("Truncated archive directory.")
+            child_prefix = prefix + name_at(cursor, 8) + "/"
+            if child_prefix in seen:
+                raise ValueError("Duplicate archive directory name.")
+            seen.add(child_prefix)
+            cursor = walk(cursor, child_prefix, subtree_end, depth + 1)
+        if cursor != subtree_end:
+            raise ValueError("Archive directory count mismatch.")
+        return cursor
+
+    walk(table, "", len(directory), 0)
+    return index
+
+
+def parse_battle(data):
+    if len(data) < EV_HEADER.size:
+        raise ValueError("Truncated EV header.")
+    magic, size, first, first_offset, first_count, tag, start, count = EV_HEADER.unpack_from(data)
+    marker = EV_HEADER.size + count * 4
+    if (magic, first, first_count, tag) != (b"EV\x03\0", b"1st\x01", 0, b"MSG\x01"):
+        raise ValueError("Unsupported EV sections.")
+    if not 0 < count <= 4096 or not marker + 8 == start == first_offset or not start < size <= len(data):
+        raise ValueError("Invalid EV message table.")
+    if data[marker:marker + 4] != b"___\0" or struct.unpack_from("<I", data, marker + 4)[0] != size:
+        raise ValueError("Invalid EV end marker.")
+    offsets = struct.unpack_from(f"<{count}I", data, EV_HEADER.size)
+    if offsets[0] != start or any(a >= b for a, b in zip(offsets, (*offsets[1:], size))):
+        raise ValueError("Invalid EV message offsets.")
+    messages = []
+    for offset, end in zip(offsets, (*offsets[1:], size)):
+        text, separator, padding = data[offset:end].partition(b"\0")
+        if not separator or any(padding):
+            raise ValueError("Unexpected bytes between EV messages.")
+        messages.append(text)
+    return start, messages
+
+
+def editable_line(line):
+    return line and all(32 <= byte <= 126 and byte not in (47, 92) for byte in line)
+
+
+def rebuild_battle(original, changes):
+    start, messages = parse_battle(original)
+    if not isinstance(changes, list) or not changes:
+        raise ValueError("Battle changes must be a non-empty list.")
+    seen = set()
+    lines = [message.split(b"\n") for message in messages]
+    for change in changes:
+        message, line, text = (change[key] for key in ("message", "line", "text"))
+        if type(message) is not int or type(line) is not int or not (
+                0 <= message < len(lines) and 0 <= line < len(lines[message])):
+            raise ValueError("Unknown battle message line.")
+        if (message, line) in seen or not isinstance(text, str):
+            raise ValueError("Duplicate or invalid battle change.")
+        seen.add((message, line))
+        encoded = text.encode("ascii")
+        source = lines[message][line]
+        if not editable_line(source) or not editable_line(encoded) or len(encoded) > max(len(source), 80):
+            raise ValueError("Battle replacement must be a printable ASCII line within the byte limit.")
+        lines[message][line] = encoded
+
+    updated = bytearray(original[:start])
+    for message, message_lines in enumerate(lines):
+        struct.pack_into("<I", updated, EV_HEADER.size + 4 * message, len(updated))
+        updated.extend(b"\n".join(message_lines) + b"\0")
+    updated.extend(b"\0" * (-len(updated) % 4))
+    if len(updated) > len(original):
+        raise ValueError("Updated battle archive exceeds its original disc allocation.")
+    struct.pack_into("<I", updated, 4, len(updated))
+    struct.pack_into("<I", updated, start - 4, len(updated))
+    updated = updated.ljust(len(original), b"\0")
+    if parse_battle(updated)[1] != [b"\n".join(parts) for parts in lines]:
+        raise ValueError("EV round-trip check failed.")
+    return updated
+
+
+def load_field_codec():
+    spec = importlib.util.spec_from_file_location("reborn_resource_pack", Path(__file__).with_name("build-resource-pack.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def export_battle(disc, index):
+    resources = {}
+    for name, (offset, size) in sorted(index.items()):
+        if not BATTLE.fullmatch(name) or read_at(disc, offset, 4) != b"EV\x03\0":
+            continue
+        _, messages = parse_battle(read_at(disc, offset, size))
+        resources[name] = [
+            {"message": message, "line": line, "source": chunk.decode("ascii"), "text": ""}
+            for message, body in enumerate(messages)
+            for line, chunk in enumerate(body.split(b"\n"))
+            if editable_line(chunk)
+        ]
+    return {"version": 1, "battle": resources, "field": {}}
+
+
+def build(disc, index, catalog, output):
+    if not isinstance(catalog, dict) or type(catalog.get("version")) is not int or catalog["version"] != 1:
+        raise ValueError("Unsupported language catalog version.")
+    replacements = []
+    for group in ("battle", "field"):
+        entries = catalog.get(group, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f"{group} must be keyed by resource path.")
+        pattern = BATTLE if group == "battle" else FIELD
+        for name, changes in entries.items():
+            if not pattern.fullmatch(name) or name not in index:
+                raise ValueError(f"Unknown {group} resource: {name}")
+            if not isinstance(changes, list) or any(not isinstance(change, dict) for change in changes):
+                raise ValueError(f"Invalid translation entries for {name}.")
+            changes = [change for change in changes if change.get("text") != ""]
+            if not changes:
+                continue
+            offset, size = index[name]
+            original = read_at(disc, offset, size)
+            if group == "battle":
+                updated = rebuild_battle(original, changes)
+            else:
+                codec = load_field_codec()
+                data, tokens = codec.lzss(original)
+                codec.translate_data(data, changes)
+                updated = codec.encode_lzss(original, data, tokens)
+            replacements.append((offset, updated))
+    if not replacements:
+        raise ValueError("The catalog has no translated text.")
+    replacements.sort(key=lambda entry: entry[0])
+    if any(a + len(data) > b for (a, data), (b, _) in zip(replacements, replacements[1:])):
+        raise ValueError("Two translated resources overlap on disc.")
+    with tempfile.TemporaryDirectory(prefix=".reborn-language-", dir=output.parent) as temp:
+        prepared = Path(temp) / "language.iso"
+        with prepared.open("xb") as target:
+            disc.seek(0)
+            shutil.copyfileobj(disc, target, 4 * 1024 * 1024)
+            for offset, data in replacements:
+                target.seek(offset)
+                target.write(data)
+        # A hard link publishes the finished image atomically without replacing any existing file.
+        output.hardlink_to(prepared)
+    return len(replacements)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    export = commands.add_parser("export-battle", help="export a local catalog of editable battle text")
+    patch = commands.add_parser("build", help="build a new local ISO from a filled-in catalog")
+    for command in (export, patch):
+        command.add_argument("disc", type=Path)
+        command.add_argument("catalog", type=Path)
+    patch.add_argument("output", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command == "build" and args.output.exists():
+            raise ValueError("Choose a new output file.")
+        with args.disc.open("rb") as disc:
+            if hashlib.file_digest(disc, "sha256").hexdigest() != DISC_SHA256:
+                raise ValueError("This tool requires the verified original US SLUS-20414 image.")
+            index = archive_index(disc)
+            if args.command == "export-battle":
+                catalog = export_battle(disc, index)
+                entries = sum(map(len, catalog["battle"].values()))
+                with args.catalog.open("x", encoding="utf-8") as file:
+                    json.dump(catalog, file, indent=2)
+                    file.write("\n")
+                print(f"Exported {entries} editable lines in {len(catalog['battle'])} battle archives.")
+            else:
+                with args.catalog.open("rb") as file:
+                    raw = file.read(MAX_CATALOG + 1)
+                if len(raw) > MAX_CATALOG:
+                    raise ValueError("Language catalog exceeds 8 MiB.")
+                count = build(disc, index, json.loads(raw), args.output)
+                print(f"Built {args.output} with {count} translated resources.")
+    except (OSError, ValueError, IndexError, KeyError, TypeError, struct.error) as error:
+        parser.exit(1, f"Language mod: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
