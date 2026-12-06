@@ -1,17 +1,20 @@
 # Game and F1 localization
 
-The target languages are Original (English), German, French, Dutch and
-Spanish. The existing US game and F1 overlay both display English. The PAL
-disc is also catalogued as English, including the German-market packaging.
+F1 → Audio & Input has independent **UI Language** and **Game Language**
+settings for Original (English), German, French, Dutch and Spanish. The
+main F1 panels translate immediately. Long option values, keyboard-binding
+details and notices can still display English. The current translated
+labels use the overlay's built-in ASCII glyphs. The PAL disc is also
+catalogued as English, including the German-market packaging.
 [Redump disc directory](https://redump.info/discs?letter=L&order=desc&page=2&sort=language&system=PS2)
 
-Use independent F1 options for the host interface and the game. The interface
-can switch immediately by selecting an overlay string catalog. The current
-host font is a small built-in bitmap alphabet. German, French and Spanish
-catalogs also require accent and punctuation coverage. The game option
-selects a compatible, installed language package. A restart is a safe first
-boundary because the game loads dialogue and images into memory. Original
-mode opens the local disc without a language overlay.
+Game Language selects `userdata/translations/<code>.rbp` or a combined
+model and text pack under `userdata/models/<code>.rbp`. It applies on game
+restart. Without a compatible pack, the original text is read from the
+disc. The local demonstration contains one line of Nancy's dialogue in
+each new language. The Dutch line was verified in the Windows port.
+The launcher's Original graphics profile uses the text-only packs and
+disables imported models. Graphics and text language remain independent.
 
 ## What the US disc contains
 
@@ -35,6 +38,19 @@ graphics for the US Undub. Its xdelta is for that modified input and its
 compatibility with the original US disc and Mystics is unverified.
 [Author's Spanish patch announcement](https://www.elotrolado.net/hilo_algunas-traducciones-de-juegos_2470501_s6300)
 
-The F1 language selectors and game packages are planned. This research
-verified extraction of a field and battle sample. It did not load a
-translated package in the game.
+## Build a local Nohl text pack
+
+`tools/build-resource-pack.py` accepts a JSON array with `offset`, `length`
+and `text` fields. Offsets refer to the uncompressed `nor.lzs` resource
+from the verified US disc. Write printable ASCII into a verified text span
+of the same size or shorter. The packer retains control bytes outside
+the span, round-trips the LZSS data and refuses a pack larger than the
+original resource. The engine serves the replacement bytes from the local
+sidecar and keeps the disc read-only.
+
+```powershell
+python tools/build-resource-pack.py your-disc.iso local/messages-nl.json local/translations/nl.rbp
+```
+
+Full-game text catalogs, accented game fonts, battle text writing and
+longer strings are outside the current pack format's supported scope.

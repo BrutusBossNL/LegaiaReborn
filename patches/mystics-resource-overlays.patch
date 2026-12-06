@@ -1,0 +1,314 @@
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index a45b90f..c7e81d9 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -1,2 +1,3 @@
+ #include "quickmenu.hpp"
++#include "reborn_languages.hpp"
+
+@@ -118,3 +119,4 @@ constexpr Command kVideo[] = {Command::resume, Command::resolution, Command::asp
+     Command::antialias, Command::sharp_2d, Command::hd_textures, Command::quit};
+-constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::speedup, Command::change_keys, Command::quit};
++constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::speedup, Command::change_keys,
++    Command::ui_language, Command::game_language, Command::quit};
+ constexpr Command kCheats[] = {Command::resume, Command::random_encounters, Command::always_escape,
+@@ -205,2 +207,9 @@ std::pair<std::string, std::string> player_entry(Command c, const Values &v, boo
+     case Command::random_encounters: return {"Skip random encounters", v.random_encounters ? "Off" : "On"};
++    case Command::ui_language: return {"UI Language", languages::name(v.ui_language)};
++    case Command::game_language: {
++        auto language = std::string(languages::name(v.game_language));
++        if (!v.game_language_present) language += " (" + std::string(languages::text("No pack", v.ui_language)) + ")";
++        else if (v.game_language_pending) language += " (" + std::string(languages::text("Restart", v.ui_language)) + ")";
++        return {"Game Language", language};
++    }
+     case Command::always_escape: return {"Always Escape", v.always_escape ? "On" : "Off"};
+@@ -343,3 +352,4 @@ Command Menu::side() const {
+     case Command::cheat_character: case Command::cheat_max_hp: case Command::cheat_max_mp:
+-    case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash: return c;
++    case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
++    case Command::ui_language: case Command::game_language: return c;
+     default: return Command::none;
+@@ -508,3 +518,6 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+     const Theme &t = kPlayerTheme;
+-    static const std::string kTitleText = "Settings", kHint = "Tab / LB RB: tabs   Enter / A: select   Esc / B: close";
++    const auto language = values.ui_language;
++    const auto tr = [language](std::string_view word) { return std::string(languages::text(word, language)); };
++    const auto title = tr("Settings");
++    const auto kHint = tr("Tab / LB RB: tabs   Enter / A: select   Esc / B: close");
+     constexpr int kNameChars = 31, kValueChars = 28;
+@@ -524,3 +537,3 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+     int y = pad * s;
+-    c.text((pad + bar_pad) * s, y, s * 2, kTitleText, t.text);
++    c.text((pad + bar_pad) * s, y, s * 2, title, t.text);
+     y += 23 * s;
+@@ -535,3 +548,3 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+         if (active) c.fill(x, y + tab_height_ - s, tab_width_ - s, s, t.title);
+-        const std::string label = kPlayerTabs[i].label;
++        const auto label = tr(kPlayerTabs[i].label);
+         c.text(x + (tab_width_ - static_cast<int>(label.size()) * 6 * s) / 2, y + 4 * s,
+@@ -553,5 +566,6 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+         const auto [name, value] = player_entry(cmd, values, quit_armed_);
+-        c.text(name_x, y + 3 * s, s, name, lit ? t.bar_text : t.text);
++        c.text(name_x, y + 3 * s, s, tr(name).substr(0, kNameChars), lit ? t.bar_text : t.text);
+         if (!value.empty()) {
+-            const std::string shown = lit ? "< " + value + " >" : value;
++            const auto translated_value = tr(value).substr(0, kValueChars - 4);
++            const std::string shown = lit ? "< " + translated_value + " >" : translated_value;
+             c.text(value_right - static_cast<int>(shown.size()) * 6 * s + s, y + 3 * s, s, shown, lit ? t.bar_text : t.bar_dim);
+@@ -562,4 +576,4 @@ void Menu::draw_player(int window_width, int window_height, const Values &values
+         y += 12 * s;
+-        c.text(name_x, y, s, "Scripted battles are unaffected.", t.dim);
+-        c.text(name_x, y + 13 * s, s, "Always Escape works where fleeing is allowed.", t.dim);
++        c.text(name_x, y, s, tr("Scripted battles are unaffected."), t.dim);
++        c.text(name_x, y + 13 * s, s, tr("Always Escape works where fleeing is allowed."), t.dim);
+     }
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index 6404dc7..616d42c 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -23,3 +23,4 @@ enum class Command {
+     resolution, aspect, display_mode, vsync, volume, renderer, anti_blur, speedup, antialias, fsr, hd_textures, random_encounters, always_escape,
+-    cheat_character, cheat_max_hp, cheat_max_mp, cheat_infinite_hp, cheat_infinite_mp, cheat_cash
++    cheat_character, cheat_max_hp, cheat_max_mp, cheat_infinite_hp, cheat_infinite_mp, cheat_cash,
++    ui_language, game_language
+ };
+@@ -43,2 +44,4 @@ struct Values {
+     bool random_encounters = true, always_escape = false;
++    int ui_language = 0, game_language = 0;
++    bool game_language_present = true, game_language_pending = false;
+     std::uint32_t cheat_mask = 0;
+diff --git a/host/reborn_languages.hpp b/host/reborn_languages.hpp
+new file mode 100644
+index 0000000..2bbf60f
+--- /dev/null
++++ b/host/reborn_languages.hpp
+@@ -0,0 +1,69 @@
++#pragma once
++
++#include <string_view>
++
++namespace quickmenu::languages {
++
++inline const char *name(int language) {
++    constexpr const char *names[] = {"Original (EN)", "Deutsch (DE)", "Francais (FR)", "Nederlands (NL)", "Espanol (ES)"};
++    return names[language >= 0 && language <= 4 ? language : 0];
++}
++
++inline std::string_view text(std::string_view english, int language) {
++    if (language < 1 || language > 4) return english;
++    constexpr std::string_view catalog[][5] = {
++    {"Settings", "Einstellungen", "Parametres", "Instellingen", "Ajustes"},
++    {"Video", "Video", "Video", "Beeld", "Video"},
++    {"Audio & Input", "Ton & Eingabe", "Son & commandes", "Geluid & bediening", "Audio y controles"},
++    {"Cheats", "Cheats", "Triches", "Cheats", "Trucos"},
++    {"UI Language", "Menuesprache", "Langue de l'interface", "Menutaal", "Idioma de la interfaz"},
++    {"Game Language", "Spielsprache", "Langue du jeu", "Speltaal", "Idioma del juego"},
++    {"No pack", "Kein Paket", "Pack absent", "Geen pakket", "Sin paquete"},
++    {"Restart", "Neustart", "Redemarrer", "Herstart", "Reiniciar"},
++    {"Return to game", "Zurueck zum Spiel", "Retour au jeu", "Terug naar het spel", "Volver al juego"},
++    {"Output resolution", "Bildschirmaufloesung", "Resolution de sortie", "Schermresolutie", "Resolucion de salida"},
++    {"Aspect ratio", "Seitenverhaeltnis", "Format d'image", "Beeldverhouding", "Relacion de aspecto"},
++    {"Display mode", "Anzeigemodus", "Mode d'affichage", "Weergavemodus", "Modo de pantalla"},
++    {"Vertical sync", "Vertikale Sync", "Synchro verticale", "Verticale synchronisatie", "Sincronizacion vertical"},
++    {"Graphics renderer", "Grafik-Renderer", "Moteur de rendu", "Grafische renderer", "Motor grafico"},
++    {"Reduce motion blur", "Bewegungsunschaerfe reduzieren", "Reduire le flou de mouvement", "Minder bewegingsonscherpte", "Reducir desenfoque"},
++    {"Fast-forward (F3 / R3)", "Vorspulen (F3 / R3)", "Avance rapide (F3 / R3)", "Vooruitspoelen (F3 / R3)", "Avance rapido (F3 / R3)"},
++    {"Image filtering", "Bildfilter", "Filtrage d'image", "Beeldfilter", "Filtro de imagen"},
++    {"Skip random encounters", "Zufallskaempfe ueberspringen", "Ignorer les combats aleatoires", "Sla willekeurige gevechten over", "Omitir combates aleatorios"},
++    {"Always Escape", "Immer fliehen", "Toujours fuir", "Altijd ontsnappen", "Huir siempre"},
++    {"HD textures", "HD-Texturen", "Textures HD", "HD-texturen", "Texturas HD"},
++    {"Anti-aliasing", "Kantenglaettung", "Anticrenelage", "Anti-aliasing", "Suavizado de bordes"},
++    {"FSR upscaling", "FSR-Skalierung", "Mise a l'echelle FSR", "FSR-opschaling", "Escalado FSR"},
++    {"Menu and text sharpness", "Schaerfe von Menues und Text", "Nettete des menus et du texte", "Scherpte van menu's en tekst", "Nitidez de menus y texto"},
++    {"Master volume", "Gesamtlautstaerke", "Volume principal", "Hoofdvolume", "Volumen general"},
++    {"Keyboard and mouse controls", "Tastatur und Maus", "Clavier et souris", "Toetsenbord en muis", "Teclado y raton"},
++    {"Quit game", "Spiel beenden", "Quitter le jeu", "Spel afsluiten", "Salir del juego"},
++    {"Quit the game?  Press again to quit", "Spiel beenden? Erneut bestaetigen", "Quitter le jeu ? Confirmer", "Spel afsluiten? Bevestig opnieuw", "Salir del juego? Confirma"},
++    {"Party member", "Gruppenmitglied", "Membre de l'equipe", "Partijlid", "Miembro del grupo"},
++    {"Unlimited Cash", "Unbegrenzt Geld", "Argent illimite", "Onbeperkt geld", "Dinero ilimitado"},
++    {"Max HP", "Max. KP", "PV max.", "Max. HP", "PS max."},
++    {"Max MP", "Max. MP", "PM max.", "Max. MP", "PM max."},
++    {"Infinite HP", "Unendlich KP", "PV infinis", "Oneindige HP", "PS infinitos"},
++    {"Infinite MP", "Unendlich MP", "PM infinis", "Oneindige MP", "PM infinitos"},
++    {"On", "An", "Oui", "Aan", "Si"},
++    {"Off", "Aus", "Non", "Uit", "No"},
++    {"Unavailable", "Nicht verfuegbar", "Indisponible", "Niet beschikbaar", "No disponible"},
++    {"Soft", "Weich", "Doux", "Zacht", "Suave"},
++    {"Sharp", "Scharf", "Net", "Scherp", "Nitido"},
++    {"Sharpest", "Sehr scharf", "Tres net", "Extra scherp", "Muy nitido"},
++    {"Windowed", "Fenster", "Fenetre", "Venster", "Ventana"},
++    {"Borderless", "Randlos", "Sans bordure", "Randloos", "Sin bordes"},
++    {"Full screen", "Vollbild", "Plein ecran", "Volledig scherm", "Pantalla completa"},
++    {"Fill window", "Fenster fuellen", "Remplir la fenetre", "Venster vullen", "Rellenar ventana"},
++    {"No controller connected", "Kein Controller verbunden", "Aucune manette connectee", "Geen controller aangesloten", "Ningun mando conectado"},
++    {"Controller: ", "Controller: ", "Manette : ", "Controller: ", "Mando: "},
++    {"Scripted battles are unaffected.", "Story-Kaempfe bleiben aktiv.", "Les combats du scenario restent actifs.", "Verhaalgevechten blijven actief.", "Los combates de historia siguen activos."},
++    {"Always Escape works where fleeing is allowed.", "Flucht nur wo erlaubt.", "Fonctionne si la fuite est autorisee.", "Werkt waar vluchten is toegestaan.", "Funciona cuando se permite huir."},
++    {"Tab / LB RB: tabs   Enter / A: select   Esc / B: close", "Tab / LB RB: Reiter  Enter / A: OK  Esc / B: zu", "Tab / LB RB: onglets  Entree / A: OK  Echap / B: fermer", "Tab / LB RB: tabs  Enter / A: kiezen  Esc / B: sluiten", "Tab / LB RB: pestanas  Enter / A: OK  Esc / B: cerrar"},
++    };
++    for (const auto &row : catalog)
++        if (row[0] == english) return row[language];
++    return english;
++}
++
++}  // namespace quickmenu::languages
+diff --git a/host/settings.cpp b/host/settings.cpp
+index 458f2be..2ea5f6c 100644
+--- a/host/settings.cpp
++++ b/host/settings.cpp
+@@ -145,2 +145,9 @@ void load_settings() {
+         else if (name == "random_encounters") g_settings.no_random_encounters = value == "off";
++        else if (name == "ui_language" || name == "game_language") {
++            for (int language = 0; language < 5; ++language) {
++                if (value != language_code(language)) continue;
++                if (name == "ui_language") g_settings.ui_language = language;
++                else g_settings.game_language = language;
++            }
++        }
+         else if (name == "always_escape") g_settings.always_escape = value == "on";
+@@ -167,2 +174,17 @@ bool fail(const std::string &message) {
+ Standalone &standalone() { return g_standalone; }
++
++const char *language_code(int language) {
++    constexpr const char *codes[] = {"en", "de", "fr", "nl", "es"};
++    return codes[std::clamp(language, 0, 4)];
++}
++
++static fs::path language_pack(int language) {
++    return ps2::os::path(g_standalone.user_dir) / "translations" / (std::string(language_code(language)) + ".rbp");
++}
++
++bool has_game_language(int language) {
++    std::error_code error;
++    const auto combined = ps2::os::path(g_standalone.user_dir) / "models" / (std::string(language_code(language)) + ".rbp");
++    return language == 0 || (ps2::os::env("REBORN_DISABLE_MODELS") != "1" && fs::is_regular_file(combined, error)) || fs::is_regular_file(language_pack(language), error);
++}
+ Settings &current() { return g_settings; }
+@@ -239,2 +261,4 @@ bool save() {
+          << "random_encounters = " << (s.no_random_encounters ? "off" : "on") << "\n"
++         << "ui_language = " << language_code(s.ui_language) << "\n"
++         << "game_language = " << language_code(s.game_language) << "\n"
+          << "always_escape = " << (s.always_escape ? "on" : "off") << "\n"
+@@ -322,2 +346,14 @@ bool prepare(int &argc, char **&argv) {
+
++    const auto combined = user / "models" / (std::string(language_code(g_settings.game_language)) + ".rbp");
++    const bool models_enabled = ps2::os::env("REBORN_DISABLE_MODELS") != "1";
++    if (models_enabled && fs::is_regular_file(combined, error)) {
++        g_settings.game_language_now = g_settings.game_language;
++        ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(combined));
++    } else if (g_settings.game_language != 0 && has_game_language(g_settings.game_language)) {
++        g_settings.game_language_now = g_settings.game_language;
++        ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(language_pack(g_settings.game_language)));
++    }
++    const auto model_pack = user / "models.rbp";
++    if (models_enabled && fs::is_regular_file(model_pack, error)) ps2::os::set_env("REBORN_MODEL_OVERLAY", ps2::os::utf8(model_pack));
++
+     // what the window and the graphics read when they start
+diff --git a/host/settings.hpp b/host/settings.hpp
+index 6b1fe86..b9f9328 100644
+--- a/host/settings.hpp
++++ b/host/settings.hpp
+@@ -38,2 +38,4 @@ enum Renderer { kRendererAuto = 0, kRendererVulkan, kRendererOpenGL, kRendererSo
+ struct Settings {
++    int ui_language = 0, game_language = 0;
++    int game_language_now = 0;
+     std::string disc;        // the disc image last used
+@@ -74,2 +76,4 @@ struct Standalone {
+ Standalone &standalone();
++bool has_game_language(int language);
++const char *language_code(int language);
+ Settings &current();
+diff --git a/host/window.cpp b/host/window.cpp
+index d063ffb..4220f2f 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -960,2 +960,6 @@ void player_values(quickmenu::Values &v) {
+     v.always_escape = s.always_escape;
++    v.ui_language = s.ui_language;
++    v.game_language = s.game_language;
++    v.game_language_present = pcsettings::has_game_language(s.game_language);
++    v.game_language_pending = s.game_language != s.game_language_now;
+     v.cheats_available = ps2::reborn_cheats_available();
+@@ -1310,2 +1314,11 @@ void menu_command(quickmenu::Command c, int step) {
+     using quickmenu::Command;
++    if (g_menu.player() && (c == Command::ui_language || c == Command::game_language)) {
++        auto &settings = pcsettings::current();
++        auto &language = c == Command::ui_language ? settings.ui_language : settings.game_language;
++        const int old = language;
++        language = (language + 5 + step) % 5;
++        if (!pcsettings::save()) language = old;
++        menu_paint();
++        return;
++    }
+     if (g_menu.player() && c >= Command::cheat_character && c <= Command::cheat_cash) {
+@@ -1385,2 +1398,3 @@ void menu_command(quickmenu::Command c, int step) {
+     case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
++    case Command::ui_language: case Command::game_language:
+         break;  // the settings menu's (player_command)
+diff --git a/runtime/src/disc.cpp b/runtime/src/disc.cpp
+index 8820cf7..4e5bacb 100644
+--- a/runtime/src/disc.cpp
++++ b/runtime/src/disc.cpp
+@@ -8,2 +8,4 @@
+ #include <algorithm>
++#include <array>
++#include <memory>
+ #include <cctype>
+@@ -32,2 +34,7 @@ std::map<std::string, Entry> g_index1;
+ bool g_walking_layer1 = false;
++struct ResourceOverlay {
++    std::uint64_t offset = 0;
++    std::vector<std::uint8_t> bytes;
++};
++std::array<ResourceOverlay, 2> g_overlays;
+ bool g_indexed = false;  // the reads while the file system is being read are not the game's
+@@ -40,2 +47,29 @@ std::uint32_t u32(const std::uint8_t *p) {
+
++// Only the two mapped US resource windows can be replaced. The boot ELF,
++// filesystem tables and unrelated resources always come from the disc.
++ResourceOverlay load_overlay(const char *variable, std::uint64_t offset, std::uint32_t size) {
++    const auto path = os::env(variable);
++    if (path.empty()) return {};
++    const auto read_pack = [&]() -> ResourceOverlay {
++        if (offset > g_size || size > g_size - offset) return {};
++        std::unique_ptr<std::FILE, decltype(&std::fclose)> file(os::open(path, "rb"), &std::fclose);
++        std::uint8_t header[24];
++        if (!file || std::fread(header, 1, sizeof header, file.get()) != sizeof header ||
++            std::memcmp(header, "LRBPACK1", 8) || u32(header + 8) != offset || u32(header + 12) != size) return {};
++        std::vector<std::uint8_t> underlying(size);
++        if (g_reader(offset, underlying.data(), size) != size) return {};
++        std::uint64_t checksum = 0xcbf29ce484222325ull;
++        for (auto byte : underlying) checksum = (checksum ^ byte) * 0x100000001b3ull;
++        const auto expected = std::uint64_t{u32(header + 16)} | (std::uint64_t{u32(header + 20)} << 32);
++        if (checksum != expected) return {};
++        if (std::fread(underlying.data(), 1, size, file.get()) != size ||
++            std::fgetc(file.get()) != EOF || std::ferror(file.get())) return {};
++        return {offset, std::move(underlying)};
++    };
++    auto overlay = read_pack();
++    std::fprintf(stderr, "[reborn] %s: %s\n", variable,
++                 overlay.bytes.empty() ? "not compatible, using original disc" : "loaded local replacement");
++    return overlay;
++}
++
+ std::string upper(std::string s) {
+@@ -150,2 +184,3 @@ bool open(const std::string &path) {
+ bool open(const std::string &name, std::uint64_t size, Reader reader, Probe probe) {
++    g_overlays = {};
+     g_reader = std::move(reader);
+@@ -174,2 +209,4 @@ bool open(const std::string &name, std::uint64_t size, Reader reader, Probe prob
+     g_indexed = true;
++    g_overlays[0] = load_overlay("REBORN_GAME_OVERLAY", 641185792, 3051520);
++    g_overlays[1] = load_overlay("REBORN_MODEL_OVERLAY", 190640128, 165888);
+     if (!os::env("PS2_DISC_CHECK").empty()) self_check();
+@@ -191,2 +228,10 @@ bool read(std::uint32_t sector, std::uint32_t count, void *out) {
+     }
++    const auto start = std::uint64_t{sector} * kSector;
++    for (const auto &overlay : g_overlays) {
++        const auto first = std::max(start, overlay.offset);
++        const auto last = std::min(start + got, overlay.offset + overlay.bytes.size());
++        if (first < last)
++            std::memcpy(static_cast<std::uint8_t *>(out) + (first - start),
++                        overlay.bytes.data() + (first - overlay.offset), last - first);
++    }
+     if (got < want) std::memset(static_cast<std::uint8_t *>(out) + got, 0, want - got);

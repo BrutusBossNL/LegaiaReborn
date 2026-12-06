@@ -1,0 +1,227 @@
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+index 49038d3..0a8ed6a 100644
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -121,7 +121,7 @@ constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::sp
+     Command::ui_language, Command::game_language, Command::quit};
+ constexpr Command kCheats[] = {Command::resume, Command::random_encounters, Command::always_escape,
+     Command::cheat_character, Command::cheat_max_hp, Command::cheat_max_mp,
+-    Command::cheat_infinite_hp, Command::cheat_infinite_mp, Command::cheat_cash, Command::quit};
++    Command::cheat_infinite_hp, Command::cheat_infinite_mp, Command::cheat_cash, Command::cheat_xp, Command::quit};
+ struct PlayerTab {
+     const char *label;
+     const Command *commands;
+@@ -226,6 +226,8 @@ std::pair<std::string, std::string> player_entry(Command c, const Values &v, boo
+         return {label, !v.cheats_available ? "Unavailable" :
+             (v.cheat_mask & ps2::reborn::member_option(v.cheat_character, option)) ? "On" : "Off"};
+     }
++    case Command::cheat_xp:
++        return {"EXP multiplier", !v.cheats_available ? "Unavailable" : std::to_string(v.xp_factor) + "x"};
+     case Command::cheat_cash:
+         return {"Unlimited Cash", !v.cheats_available ? "Unavailable" :
+             (v.cheat_mask & ps2::reborn::cash) ? "On" : "Off"};
+@@ -351,7 +353,7 @@ Command Menu::side() const {
+     case Command::random_encounters: case Command::always_escape:
+     case Command::cheat_character: case Command::cheat_max_hp: case Command::cheat_max_mp:
+     case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
+-    case Command::ui_language: case Command::game_language: return c;
++    case Command::ui_language: case Command::game_language: case Command::cheat_xp: return c;
+     default: return Command::none;
+     }
+ }
+diff --git a/host/quickmenu.hpp b/host/quickmenu.hpp
+index 095e23b..9d8c70f 100644
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -22,7 +22,7 @@ enum class Command {
+     // the player's settings menu of a standalone game (host/settings.hpp), left and right go through the values
+     resolution, aspect, display_mode, vsync, volume, renderer, anti_blur, speedup, antialias, fsr, hd_textures, random_encounters, always_escape,
+     cheat_character, cheat_max_hp, cheat_max_mp, cheat_infinite_hp, cheat_infinite_mp, cheat_cash,
+-    ui_language, game_language
++    ui_language, game_language, cheat_xp
+ };
+
+ // What the entries show; the window fills it in before each drawing.
+@@ -44,6 +44,7 @@ struct Values {
+     bool random_encounters = true, always_escape = false;
+     int ui_language = 0, game_language = 0;
+     bool game_language_present = true, game_language_pending = false;
++    unsigned xp_factor = 1;
+     std::uint32_t cheat_mask = 0;
+     unsigned cheat_character = 0;
+     bool cheats_available = false;
+diff --git a/host/reborn_languages.hpp b/host/reborn_languages.hpp
+index 9c47687..1c11d05 100644
+--- a/host/reborn_languages.hpp
++++ b/host/reborn_languages.hpp
+@@ -40,6 +40,7 @@ inline std::string_view text(std::string_view english, int language) {
+     {"Quit game", "Spiel beenden", "Quitter le jeu", "Spel afsluiten", "Salir del juego"},
+     {"Quit the game?  Press again to quit", "Spiel beenden? Erneut bestaetigen", "Quitter le jeu ? Confirmer", "Spel afsluiten? Bevestig opnieuw", "Salir del juego? Confirma"},
+     {"Party member", "Gruppenmitglied", "Membre de l'equipe", "Partijlid", "Miembro del grupo"},
++    {"EXP multiplier", "EP-Faktor", "Multiplicateur d EXP", "XP-vermenigvuldiger", "Multiplicador de EXP"},
+     {"Unlimited Cash", "Unbegrenzt Geld", "Argent illimite", "Onbeperkt geld", "Dinero ilimitado"},
+     {"Max HP", "Max. KP", "PV max.", "Max. HP", "PS max."},
+     {"Max MP", "Max. MP", "PM max.", "Max. MP", "PM max."},
+diff --git a/host/window.cpp b/host/window.cpp
+index c28f163..5150975 100644
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -935,6 +935,7 @@ void apply_inner_scale(const pcsettings::Settings &s) {
+ }
+
+ unsigned g_cheat_character = 0;
++unsigned g_xp_choice = 0;
+ std::uint32_t g_cheat_mask = 0;
+
+ void player_values(quickmenu::Values &v) {
+@@ -965,6 +966,7 @@ void player_values(quickmenu::Values &v) {
+     v.cheats_available = ps2::reborn_cheats_available();
+     v.cheat_character = g_cheat_character;
+     v.cheat_mask = g_cheat_mask;
++    v.xp_factor = ps2::reborn::xp_factors[g_xp_choice];
+     v.hd_textures = s.hd_textures ? "On" : "Off";
+     if (s.hd_textures && s.renderer == pcsettings::kRendererSoftware) v.hd_textures += " (GPU required)";
+     else if (s.hd_textures != s.hd_textures_now) v.hd_textures += " (next start)";
+@@ -1321,6 +1323,15 @@ void menu_command(quickmenu::Command c, int step) {
+         menu_paint();
+         return;
+     }
++    if (g_menu.player() && c == Command::cheat_xp) {
++        const auto count = static_cast<int>(ps2::reborn::xp_factors.size());
++        if (ps2::reborn_cheats_available()) {
++            g_xp_choice = (static_cast<int>(g_xp_choice) + count + step) % count;
++            ps2::reborn::xp_factor.store(ps2::reborn::xp_factors[g_xp_choice], std::memory_order_relaxed);
++        }
++        menu_paint();
++        return;
++    }
+     if (g_menu.player() && c >= Command::cheat_character && c <= Command::cheat_cash) {
+         if (ps2::reborn_cheats_available()) {
+             using namespace ps2::reborn;
+@@ -1396,7 +1407,7 @@ void menu_command(quickmenu::Command c, int step) {
+     case Command::random_encounters: case Command::always_escape:
+     case Command::cheat_character: case Command::cheat_max_hp: case Command::cheat_max_mp:
+     case Command::cheat_infinite_hp: case Command::cheat_infinite_mp: case Command::cheat_cash:
+-    case Command::ui_language: case Command::game_language:
++    case Command::ui_language: case Command::game_language: case Command::cheat_xp:
+         break;  // the settings menu's (player_command)
+     case Command::quit:
+         std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
+diff --git a/runtime/include/ps2/reborn_cheats.hpp b/runtime/include/ps2/reborn_cheats.hpp
+index 32c89f5..cb0505e 100644
+--- a/runtime/include/ps2/reborn_cheats.hpp
++++ b/runtime/include/ps2/reborn_cheats.hpp
+@@ -2,11 +2,21 @@
+
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cstdint>
+ #include <span>
+
+ namespace ps2::reborn {
+
++inline constexpr std::array<unsigned, 6> xp_factors{1, 2, 5, 10, 25, 50};
++inline std::atomic<unsigned> xp_factor{1};
++
++inline std::uint32_t award_xp(std::uint32_t base, unsigned factor) {
++    // Limit the reward to the game's seven-digit experience cap.
++    return base > 0x7fffffffu || factor == 1 ? base :
++        static_cast<std::uint32_t>(std::min<std::uint64_t>(std::uint64_t{base} * factor, 9999999u));
++}
++
+ inline constexpr std::array members{"Lang", "Maya", "Kazan", "Sharon", "Ayne"};
+ inline constexpr std::uint32_t cash = 1u << (4 * members.size());
+ constexpr std::uint32_t member_option(unsigned member, unsigned option) {
+@@ -52,11 +62,49 @@ struct StatCaps {
+                 if (infinite && cap != 0) write16(cap_address + 2, cap);
+             }
+         }
++        // Combat keeps active actors in a separate three-slot table. Use its
++        // character IDs instead of assuming field order or writing to enemies.
++        for (auto slot = 0u; slot < 3; ++slot) {
++            const auto member = read32(0x00314808 + slot * 4);
++            auto &state = battle[slot];
++            if (state.member != member) state = {member, {}};
++            if (member >= members.size()) continue;
++            for (auto stat = 0u; stat < 2; ++stat) {
++                const auto cap_address = 0x0041752c + slot * 0xb0 + stat * 4;
++                const auto current_address = cap_address + 0x34;
++                auto cap = read32(cap_address);
++                auto &natural = state.saved[stat];
++                if (cap == 0 || cap > limit) {
++                    natural = 0;
++                    continue;
++                }
++                const bool max = mask & member_option(member, stat);
++                const bool infinite = mask & member_option(member, stat + 2);
++                if (max && cap != limit) {
++                    natural = cap;
++                    write32(cap_address, limit);
++                    cap = limit;
++                } else if (!max && natural) {
++                    if (cap == limit) {
++                        write32(cap_address, natural);
++                        cap = natural;
++                        if (read32(current_address) > cap) write32(current_address, cap);
++                    }
++                    natural = 0;
++                }
++                if (infinite && read32(current_address) != cap) write32(current_address, cap);
++            }
++        }
+         if ((mask & cash) && read32(money) < wallet_limit) write32(money, wallet_limit);
+         previously_enabled = mask;
+     }
+
+ private:
++    struct BattleSlot {
++        std::uint32_t member = 0xffffffffu;
++        std::array<std::uint32_t, 2> saved{};
++    };
++    std::array<BattleSlot, 3> battle{};
+     std::uint32_t previously_enabled = 0;
+     std::array<std::array<std::uint16_t, 2>, members.size()> saved{};
+ };
+diff --git a/runtime/src/dispatch.cpp b/runtime/src/dispatch.cpp
+index 8cd4e57..9e5fe5a 100644
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -2,6 +2,7 @@
+
+ #include "ps2/ee_live.hpp"
+ #include "ps2/generated.hpp"
++#include "ps2/reborn_cheats.hpp"
+ #include "ps2/os.hpp"
+ #include "ps2/system.hpp"
+ #include "dispatch_cache.hpp"
+@@ -420,6 +421,11 @@ void stop(Cpu &c, std::uint32_t pc, const char *what) {
+ }
+
+ void probe(Cpu &c, std::uint32_t pc) {
++    if (pc == 0x00266534u && reborn_cheats_available()) {
++        // The game's per-member victory reward has just been calculated.
++        c.r[3].sd[0] = static_cast<std::int32_t>(reborn::award_xp(c.r[3].w[0], reborn::xp_factor.load(std::memory_order_relaxed)));
++        return;
++    }
+     std::fprintf(stderr, "[probe] 0x%08X a0 %08X a1 %08X a2 %08X a3 %08X ra %08X v0 %08X\n", pc, c.r[4].w[0], c.r[5].w[0], c.r[6].w[0],
+                  c.r[7].w[0], c.r[31].w[0], c.r[2].w[0]);
+ }
+diff --git a/scripts/port.sh b/scripts/port.sh
+index aff7916..a0ba84e 100644
+--- a/scripts/port.sh
++++ b/scripts/port.sh
+@@ -203,7 +203,12 @@ if windows=$("${py[@]}" -I "$here/windows.py" list "$elf") && [ -n "$windows" ];
+   "${py[@]}" -I "$here/windows.py" trim "$game/overlays" "$game/entries.txt" || true
+ fi
+
+-translate() { "$tools/eerecomp" "$elf" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${toggles[@]}" --out "$generated" | tail -1; }
++reborn_probes=()
++if [ "$name" = legaia2 ] && [ "$(basename "$elf")" = SLUS_204.14 ]; then
++  printf '%s\n' 00266534 > "$game/reborn-probes.txt"
++  reborn_probes=(--probes "$game/reborn-probes.txt")
++fi
++translate() { "$tools/eerecomp" "$elf" "${reborn_probes[@]}" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${toggles[@]}" --out "$generated" | tail -1; }
+
+ echo "== [3/6] machine code to C++"
+ touch "$game/entries.txt"

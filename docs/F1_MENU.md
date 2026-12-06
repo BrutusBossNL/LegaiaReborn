@@ -18,8 +18,13 @@ The optional party cheat patch adds a **Party member** selector for Lang,
 Maya, Kazan, Sharon and Ayne. **Max HP** and **Max MP** raise the selected
 member's cap to 9,999. **Infinite HP** and **Infinite MP** refill to the
 current cap. The cheats use the field party values for recruited members.
-Combat has separate state and is not covered by this patch. **Unlimited
-Cash** tops up the purse to 9,999,999. These toggles start off each session.
+The reward patch also checks each active battle slot's character ID and
+refills the matching HP and MP values once per game frame. A KO decided
+during a single battle action is not intercepted. **Unlimited Cash** tops
+up the purse to 9,999,999. **EXP multiplier** offers 1×, 2×, 5×, 10×, 25×
+and 50× on the US build. The translator calls the host hook after the
+game calculates the battle reward and before it stores the result.
+These toggles start off each session.
 The game's save system can save effects such as the resulting cash balance.
 The runtime checks the US boot executable's size and fingerprint before
 enabling the new options. Item consumption is not modified.
@@ -40,12 +45,15 @@ git apply --no-index --check --ignore-space-change "--directory=$engine" patches
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-f1-menu.patch
 git apply --no-index --check --ignore-space-change "--directory=$engine" patches/mystics-party-cheats.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-cheats.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-resource-overlays.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-reward-xp.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already
 exists, Ninja can rebuild the standalone runtime archive before rebuilding
-and relinking the host executable. Close the game before replacing it. Keep the
-previous executable locally for rollback.
+and relinking the host executable. Run the normal source build for the
+EXP hook because it requires the guest translator. Close the game before
+replacing it. Keep the previous executable locally for rollback.
 
 `tests/MysticsMenuTests.cpp` links with `host/quickmenu.cpp` using the host
 and runtime include paths. Synthetic RAM covers independent caps and
@@ -57,4 +65,6 @@ objects compiled and the existing native executable was relinked locally.
 In an isolated local Windows play session, keyboard input opened F1, selected
 Lang's Max HP and Infinite HP, and resumed the Nohl dialogue. The game's
 party record changed from 180/180 to 9,999/9,999. Physical controller
-navigation and the other members still need in-game checks.
+navigation and the other members still need in-game checks. Synthetic
+fixtures cover combat member lookup and EXP reward scaling. Battle
+completion and the EXP result screen still need an in-game check.

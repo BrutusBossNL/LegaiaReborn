@@ -4,6 +4,10 @@
 
 ### New
 
+- Add independent F1 menu and game language selection, with a verified
+  local Nohl dialogue replacement and an experimental GLB portrait importer.
+- Extend party cheat refills to the US combat roster and add the F1
+  battle EXP multiplier from 1× to 50×.
 - Expand skin protection in Full HD and validate the changes on Nancy.
 - Add US field-party HP and MP cheats and Unlimited Cash to the optional
   Mystics F1 patch.

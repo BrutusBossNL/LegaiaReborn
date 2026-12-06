@@ -19,6 +19,8 @@ namespace LegaiaReborn
             }
             // The standalone runtime derives the look and text filters from settings.ini.
             start.EnvironmentVariables["PS2_SCALE"] = original ? "1" : "4";
+            if (original) start.EnvironmentVariables["REBORN_DISABLE_MODELS"] = "1";
+            else start.EnvironmentVariables.Remove("REBORN_DISABLE_MODELS");
             start.EnvironmentVariables.Remove("PS2_LOOK");
             start.EnvironmentVariables.Remove("PS2_SHARP_2D");
             start.EnvironmentVariables.Remove("PS2_ANTI_BLUR");

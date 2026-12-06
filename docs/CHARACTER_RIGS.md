@@ -79,9 +79,27 @@ The local US battle archive has three named Lang head parts in
 `Lang_dmy.tmd`, with 215, 325 and 146 vertices respectively. Its packets
 store materials and independent vertex indices for those parts. This
 documents a possible battle integration point. The original GLB portrait
-uses a single surface topology with morph targets. The current build
-still needs a mesh importer or a game-compatible packet writer, as well
-as separate verification of field and cutscene part bindings.
+uses a single surface topology with morph targets.
+
+## Import a portrait shape for Nohl
+
+`tools/import-character-model.py` projects the 142 vertices of Lang's
+Nohl head part onto an original GLB portrait surface. It retains the
+game's triangle layout, UVs and skeletal binding. This is a geometry
+adaptation. A full replacement model with more triangles, imported
+textures, weights or morph animations needs a different renderer path.
+
+```powershell
+blender --background --python-exit-code 1 --python tools/import-character-model.py -- your-disc.iso local/character-study/rig-demo/portrait-base.glb local/models/en.rbp --mesh-name "Base portrait"
+```
+
+Install the sidecar under the build's `userdata/models` folder. Choose
+`en.rbp` for Original, or add `--messages` and name the combined pack for
+the relevant game language. `--target prototype` creates a separate
+`userdata/models.rbp` for the Lang prototype's head resource. The runtime
+validates both expected resource windows before serving bytes. Other
+field and combat character variants need their own bindings. Keep the
+generated sidecars local.
 
 ## Reusable online assets
 

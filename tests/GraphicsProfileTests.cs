@@ -18,7 +18,8 @@ static class GraphicsProfileTests
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDES"),
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDE_DIR"),
             Environment.GetEnvironmentVariable("PS2_GS_SHADER"),
-            Environment.GetEnvironmentVariable("PS2_BLIT_SHADER")
+            Environment.GetEnvironmentVariable("PS2_BLIT_SHADER"),
+            Environment.GetEnvironmentVariable("REBORN_DISABLE_MODELS")
         });
         return 0;
     }
@@ -75,7 +76,9 @@ static class GraphicsProfileTests
         string[] env = File.ReadAllLines(Path.Combine(root, "launch.txt"));
         string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, expectedTerrain);
         string present = profile == GraphicsProfile.Original || !lightingEnabled ? "" : Path.Combine(root, SceneLighting.Filename);
-        Check(env.Length == 5 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader && env[4] == present,
+        string modelBypass = profile == GraphicsProfile.Original ? "1" : "";
+        Check(env.Length == 6 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader &&
+            env[4] == present && env[5] == modelBypass,
             "The synthetic game received the wrong environment.");
         string ini = File.ReadAllText(settings);
         Check(ini.StartsWith(OtherSettings, StringComparison.Ordinal) &&
