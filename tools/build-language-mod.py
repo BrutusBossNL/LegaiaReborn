@@ -1,6 +1,7 @@
-"""Export battle messages and build a local language ISO for Legaia 2 (US)."""
+"""Export battle and field messages and build a local language ISO for Legaia 2 (US)."""
 
 import argparse
+import fnmatch
 import hashlib
 import importlib.util
 import json
@@ -14,11 +15,15 @@ from pathlib import Path
 DISC_SHA256 = "9fa056d862ea59c187827723da00923b9935330e8ee09abdecb3b6714a725b7c"
 SECTOR = 2048
 MAX_RESOURCE = 16 * 1024 * 1024
-MAX_CATALOG = 8 * 1024 * 1024
+MAX_CATALOG = 32 * 1024 * 1024
+MAX_FIELD_TEXT = 2 * 1024 * 1024
 EV_HEADER = struct.Struct("<4sI4sII4sII")
+EV_SECTION = struct.Struct("<4sII")
 FIELD = re.compile(r"data/field/[a-z0-9_/]+\.lzs")
 BATTLE = re.compile(r"data/battle/[a-z0-9_/]+\.dat")
 COMPONENT = re.compile(r"[a-z0-9_~-]+")
+FIELD_COMMAND = re.compile(rb"/[a-zA-Z0-9]{1,14}/")
+FIELD_LETTER = re.compile(rb"[A-Za-z]")
 
 
 def read_at(stream, offset, length):
@@ -224,6 +229,89 @@ def export_battle(disc, index):
     return {"version": 1, "battle": resources, "field": {}}
 
 
+def field_message_table(data):
+    """Find the MSG pointer table in the first PAC chunk's field event."""
+    header, = struct.unpack_from("<I", data)
+    event = 128 if header & 0x80000000 else 16
+    chunk_size = header & 0xffffff
+    if (header >> 24) & 0x7f != 8 or chunk_size < 32 or data[event:event + 2] != b"EV":
+        return None
+    size, = struct.unpack_from("<I", data, event + 4)
+    if not 32 <= size <= chunk_size:
+        raise ValueError("Invalid field event size.")
+    first, first_offset, first_count = EV_SECTION.unpack_from(data, event + 8)
+    if first != b"1st\x01" or not 1 <= first_count <= 64:
+        return None
+    descriptor = event + 8 + EV_SECTION.size + 4 * first_count
+    tag, start, count = EV_SECTION.unpack_from(data, descriptor)
+    if tag != b"MSG\x01" or count == 0:
+        return None
+    table = descriptor + EV_SECTION.size
+    following = table + 4 * count
+    if not 1 <= count <= 4096 or following + EV_SECTION.size > event + first_offset:
+        raise ValueError("Invalid field message table.")
+    next_tag, end, _ = EV_SECTION.unpack_from(data, following)
+    if (not next_tag[:3].isalnum() or next_tag[3] != 1
+            or not first_offset < start < end <= size or event + end > MAX_FIELD_TEXT):
+        raise ValueError("Invalid field message extent.")
+    offsets = struct.unpack_from(f"<{count}I", data, table)
+    if offsets[0] != start or any(a >= b for a, b in zip(offsets, (*offsets[1:], end))):
+        raise ValueError("Invalid field message offsets.")
+    return tuple(event + offset for offset in offsets), event + end
+
+
+def field_lines(data, offsets, end):
+    if end > len(data):
+        raise ValueError("Field message extent exceeds the decoded data.")
+    entries = []
+    for message, (start, stop) in enumerate(zip(offsets, (*offsets[1:], end))):
+        body, separator, padding = data[start:stop].partition(b"\0")
+        if not separator or any(padding):
+            continue
+        offset = start
+        for line, chunk in enumerate(body.split(b"\n")):
+            cursor = 0
+            ranges = [(match.start(), match.end()) for match in FIELD_COMMAND.finditer(chunk)]
+            for left, right in (*ranges, (len(chunk), len(chunk))):
+                part = chunk[cursor:left]
+                text = part.strip(b" ")
+                if 1 <= len(text) <= 160 and editable_line(text) and FIELD_LETTER.search(text):
+                    location = offset + cursor + len(part) - len(part.lstrip(b" "))
+                    entries.append({"message": message, "line": line, "offset": location, "length": len(text),
+                                    "source": text.decode("ascii"), "text": ""})
+                cursor = right
+            offset += len(chunk) + 1
+    return entries
+
+
+def export_field(disc, index, pattern):
+    codec = load_field_codec()
+    fields = {}
+    skipped = 0
+    for name, (offset, size) in sorted(index.items()):
+        if not FIELD.fullmatch(name) or not fnmatch.fnmatchcase(name, pattern):
+            continue
+        try:
+            original = read_at(disc, offset, size)
+            data, _ = codec.lzss(original, prefix=64 * 1024)
+            table = field_message_table(data)
+            if table is None:
+                skipped += 1
+                continue
+            offsets, end = table
+            if end > len(data):
+                data, _ = codec.lzss(original, prefix=end)
+            entries = field_lines(data, offsets, end)
+        except (ValueError, IndexError, struct.error):
+            skipped += 1
+            continue
+        if entries:
+            fields[name] = entries
+        else:
+            skipped += 1
+    return fields, skipped
+
+
 def build(disc, index, catalog, output):
     if not isinstance(catalog, dict) or type(catalog.get("version")) is not int or catalog["version"] != 1:
         raise ValueError("Unsupported language catalog version.")
@@ -243,13 +331,16 @@ def build(disc, index, catalog, output):
                 continue
             offset, size = index[name]
             original = read_at(disc, offset, size)
-            if group == "battle":
-                updated = rebuild_battle(original, changes)
-            else:
-                codec = load_field_codec()
-                data, tokens = codec.lzss(original)
-                codec.translate_data(data, changes)
-                updated = codec.encode_lzss(original, data, tokens)
+            try:
+                if group == "battle":
+                    updated = rebuild_battle(original, changes)
+                else:
+                    codec = load_field_codec()
+                    data, tokens = codec.lzss(original)
+                    codec.translate_data(data, changes)
+                    updated = codec.encode_lzss(original, data, tokens)
+            except (ValueError, IndexError, KeyError, TypeError, struct.error) as error:
+                raise ValueError(f"{name}: {error}") from error
             replacements.append((offset, updated))
     if not replacements:
         raise ValueError("The catalog has no translated text.")
@@ -273,8 +364,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     export = commands.add_parser("export-battle", help="export a local catalog of editable battle text")
+    all_text = commands.add_parser("export", help="export supported battle and field text")
+    all_text.add_argument("--field", default="data/field/*", help="glob limiting which field resources to scan")
     patch = commands.add_parser("build", help="build a new local ISO from a filled-in catalog")
-    for command in (export, patch):
+    for command in (export, all_text, patch):
         command.add_argument("disc", type=Path)
         command.add_argument("catalog", type=Path)
     patch.add_argument("output", type=Path)
@@ -286,8 +379,12 @@ def main():
             if hashlib.file_digest(disc, "sha256").hexdigest() != DISC_SHA256:
                 raise ValueError("This tool requires the verified original US SLUS-20414 image.")
             index = archive_index(disc)
-            if args.command == "export-battle":
+            if args.command in ("export", "export-battle"):
                 catalog = export_battle(disc, index)
+                if args.command == "export":
+                    catalog["field"], skipped = export_field(disc, index, args.field)
+                    count = sum(map(len, catalog["field"].values()))
+                    print(f"Found {count} editable spans in {len(catalog['field'])} field archives; skipped {skipped}.")
                 entries = sum(map(len, catalog["battle"].values()))
                 with args.catalog.open("x", encoding="utf-8") as file:
                     json.dump(catalog, file, indent=2)
@@ -297,7 +394,7 @@ def main():
                 with args.catalog.open("rb") as file:
                     raw = file.read(MAX_CATALOG + 1)
                 if len(raw) > MAX_CATALOG:
-                    raise ValueError("Language catalog exceeds 8 MiB.")
+                    raise ValueError("Language catalog exceeds 32 MiB.")
                 count = build(disc, index, json.loads(raw), args.output)
                 print(f"Built {args.output} with {count} translated resources.")
     except (OSError, ValueError, IndexError, KeyError, TypeError, struct.error) as error:

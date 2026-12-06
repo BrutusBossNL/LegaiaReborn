@@ -27,6 +27,29 @@ def fixture(size=2048):
 
 
 class LanguageModTests(unittest.TestCase):
+    def test_extracts_only_bounded_field_spans_and_keeps_commands(self):
+        body = b"Near /p0/ next\nline\0"
+        unknown = b"A line\0extended"
+        last = b"Safe\0"
+        event = 128
+        start = 72
+        end = start + len(body + unknown + last)
+        field = bytearray(event + end)
+        struct.pack_into("<I", field, 0, 0x88000000 | end)
+        struct.pack_into("<4sI", field, event, b"EV\x1b\0", end)
+        mod.EV_SECTION.pack_into(field, event + 8, b"1st\x01", start - 8, 1)
+        mod.EV_SECTION.pack_into(field, event + 24, b"MSG\x01", start, 3)
+        struct.pack_into("<3I", field, event + 36, start, start + len(body), start + len(body + unknown))
+        mod.EV_SECTION.pack_into(field, event + 48, b"EID\x01", end, 0)
+        field[event + start:] = body + unknown + last
+        offsets, bound = mod.field_message_table(field)
+        spans = mod.field_lines(field, offsets, bound)
+        self.assertEqual([span["source"] for span in spans], ["Near", "next", "line", "Safe"])
+        self.assertEqual([span["message"] for span in spans], [0, 0, 0, 2])
+        for span in spans:
+            at = span["offset"]
+            self.assertEqual(field[at:at + span["length"]], span["source"].encode("ascii"))
+
     def test_growth_updates_following_offsets_and_preserves_controls(self):
         original = fixture()
         replacement = "An entirely new line"
@@ -75,6 +98,12 @@ class LanguageModTests(unittest.TestCase):
                 self.assertEqual(mod.build(disc, {name: (0, len(resource))}, catalog, output), 1)
             self.assertEqual(len(output.read_bytes()), len(resource))
             self.assertEqual(mod.load_field_codec().lzss(output.read_bytes())[0], b"OK/Code!")
+
+    def test_field_prefix_decode_matches_full_output(self):
+        resource = struct.pack("<IB", 8, 255) + b"Hi/Code!"
+        codec = mod.load_field_codec()
+        self.assertEqual(codec.lzss(resource, prefix=5), (b"Hi/Co", []))
+        self.assertEqual(codec.lzss(resource)[0], b"Hi/Code!")
 
 
 if __name__ == "__main__":

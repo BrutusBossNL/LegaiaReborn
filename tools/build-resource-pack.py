@@ -46,11 +46,13 @@ def write_pack(path, disc, kind, original, replacement):
         Path(temp).unlink(missing_ok=True)
 
 
-def lzss(source):
+def lzss(source, *, prefix=None):
     """Read the single-file LZSS stream and retain the original token encoding."""
     size, = struct.unpack_from("<I", source)
     if not 0 < size <= 16 * 1024 * 1024:
         raise ValueError("Unsupported LZSS resource size.")
+    if prefix is not None:
+        size = min(size, prefix)
     offset = 4
     output = bytearray()
     tokens = []
@@ -63,14 +65,16 @@ def lzss(source):
             start = len(output)
             if flags & (1 << bit):
                 output.append(source[offset])
-                tokens.append((start, 1, start, offset))
+                if prefix is None:
+                    tokens.append((start, 1, start, offset))
                 offset += 1
                 continue
             low, high = source[offset:offset + 2]
             count = min((high & 15) + 3, size - start)
             ring = low | ((high & 240) << 4)
             match = start + ((ring - (start + 0xfee)) & 4095) - 4096
-            tokens.append((start, count, match, offset))
+            if prefix is None:
+                tokens.append((start, count, match, offset))
             for index in range(match, match + count):
                 output.append(output[index] if index >= 0 else 0)
             offset += 2
@@ -90,12 +94,16 @@ def translate_data(data, entries):
         if (not translated or len(translated) > length or
                 any(byte < 32 or byte > 126 or byte == 47 for byte in original + translated)):
             raise ValueError("Text must fit its original printable span and preserve control tokens.")
-        if any(location < end and start < location + length for start, end in changes):
-            raise ValueError("Overlapping message entries.")
-        data[location:location + length] = translated.ljust(length)
-        changes.append((location, location + length))
+        if "source" in entry and entry["source"] != original.decode("ascii"):
+            raise ValueError("Translation source does not match the extracted text.")
+        changes.append((location, location + length, translated.ljust(length)))
     if not changes:
         raise ValueError("The pack needs at least one message.")
+    changes.sort()
+    if any(end > following for (_, end, _), (following, _, _) in zip(changes, changes[1:])):
+        raise ValueError("Overlapping message entries.")
+    for location, end, translated in changes:
+        data[location:end] = translated
 
 
 def encode_lzss(source, data, tokens):

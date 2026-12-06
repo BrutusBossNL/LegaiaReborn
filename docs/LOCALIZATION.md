@@ -77,8 +77,8 @@ a separate image of the same size, with the original boot ELF. The output
 directory must already exist and support hard links, for example on NTFS.
 
 ```powershell
-python tools/build-language-mod.py export-battle your-disc.iso local/battle-nl.json
-python tools/build-language-mod.py build your-disc.iso local/battle-nl.json local/nl-preview.iso
+python tools/build-language-mod.py export your-disc.iso local/catalog-nl.json
+python tools/build-language-mod.py build your-disc.iso local/catalog-nl.json local/nl-preview.iso
 ```
 
 In the exported catalog fill each desired `text` field. The
@@ -91,15 +91,25 @@ line breaks by replacing each line separately. Review the rendered result
 for fit in the game. Lines containing known separators or unsupported bytes
 stay as they are.
 
-A catalog can also contain field resources under `field`, keyed by their
-archive paths such as `data/field/nor.lzs`. Each field entry uses the
-`offset`, `length` and `text` format described above. Field resources
-require reviewed offsets in the decompressed bytes and retain their original
-line lengths. [Legaia2-Decomp archive layout reference](https://github.com/WeAreTommyBruh/Legaia2-Decomp/tree/7f9640f08f66704893d032ae6e6cdbd0b153171a/tools)
+The same export indexes the MSG tables inside supported field PAC events.
+It found 47,696 editable text spans in 54 field archives on the reviewed
+disc. The other 309 scanned archives had no exportable message table for
+this parser. Spans are not counts of unique lines or proof of complete
+dialogue coverage. Use `--field 'data/field/nor.lzs'` to focus on one area
+or `export-battle` to skip field scanning.
+
+Field resources appear under `field`, keyed by archive path. Fill only
+`text` for each span. The builder checks the extracted `source` and
+`offset` when present. Each field replacement must fit its original
+`length`; command bytes, newlines and offsets stay in place. Unknown
+string layouts and non-ASCII segments remain unedited. All modified field
+streams are decoded again before the image is written.
+[Legaia2-Decomp archive layout reference](https://github.com/WeAreTommyBruh/Legaia2-Decomp/tree/7f9640f08f66704893d032ae6e6cdbd0b153171a/tools)
 
 Put the finished `<code>-preview.iso` into the active game's
 `userdata/translations` folder, select the language in F1 and restart the
 game. Codes are `de`, `fr`, `nl` and `es`. Keep the exported source
-catalog and the rebuilt disc local. The exporter covers supported EV battle
-messages. Full field catalogs, game menus, item and Arts names, accented
-glyphs, and video subtitles need separate format support.
+catalog and the rebuilt disc local. Some item and Arts text is stored in
+the US boot executable. The exporter requires additional format support
+for those tables, original game menus, accented glyphs, video subtitles,
+and field events outside the layouts described above.

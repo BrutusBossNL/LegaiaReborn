@@ -10,9 +10,9 @@
 
 ### New
 
-- Add a local battle-message catalog exporter and language ISO builder for
-  the verified US disc. Compile battle translations and reviewed field spans
-  into a separate image for the F1 language picker.
+- Add a local battle and field message catalog exporter and language ISO
+  builder for the verified US disc. Compile translations into a separate
+  image for the F1 language picker.
 - Add a Party stat editor, Infinite AP and battle HP write protection.
   Persist per-character toggles, global cheats and XP between launches.
 - Accept local translated ISO variants with the matching US boot ELF.
