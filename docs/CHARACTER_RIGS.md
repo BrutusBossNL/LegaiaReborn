@@ -75,6 +75,14 @@ The decoder and disc files are provided separately. The [upstream asset
 viewer](https://wearetommybruh.github.io/Legaia2-Decomp/viewer.html) can inspect
 the game's own model and motion files.
 
+The local US battle archive has three named Lang head parts in
+`Lang_dmy.tmd`, with 215, 325 and 146 vertices respectively. Its packets
+store materials and independent vertex indices for those parts. This
+documents a possible battle integration point. The original GLB portrait
+uses a single surface topology with morph targets. The current build
+still needs a mesh importer or a game-compatible packet writer, as well
+as separate verification of field and cutscene part bindings.
+
 ## Reusable online assets
 
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)

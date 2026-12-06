@@ -94,13 +94,15 @@ fn reborn_fiber(uv: vec2<f32>) -> f32 {
 
 fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>, cutout: bool) -> vec3<f32> {
     let c = unpack4(texel).rgb / 255.0;
-    // The GS stream has no skin material tag. Leave warm complexion-like texels
-    // alone before selecting a procedural height pattern. This also protects
-    // similarly colored leather and paint from false surface detail.
-    let complexion_like = c.r >= c.g && c.g >= c.b &&
-        c.r - c.g >= 0.020 && c.r - c.b >= 0.048 &&
-        c.g - c.b <= 0.16 && c.r - c.g <= 0.29;
-    if (complexion_like) {
+    // Include warm shadows, pastel highlights, and reddish skin. Grade out the
+    // effect at the color boundaries to avoid seams across the same material.
+    let red = c.r - c.g;
+    let warmth = c.r - c.b;
+    let complexion = smoothstep(-0.027, 0.006, red) *
+        smoothstep(-0.005, 0.028, warmth) *
+        (1.0 - smoothstep(0.27, 0.39, red)) *
+        (1.0 - smoothstep(0.30, 0.48, c.g - c.b));
+    if (complexion >= 0.999) {
         return vec3<f32>(1.0);
     }
 
@@ -116,7 +118,7 @@ fn reborn_surface_gain(texel: u32, uv: vec2<f32>, vertex_light: vec3<f32>, cutou
     let fiber = 0.55 * smoothstep(0.09, 0.24, c.b - c.r) * smoothstep(0.06, 0.17, range) *
                 (1.0 - smoothstep(0.55, 0.82, hi));
     let solid = max(wood, max(stone, fiber));
-    let detail = max(max(green, earth), solid) * smoothstep(0.055, 0.22, hi);
+    let detail = max(max(green, earth), solid) * smoothstep(0.055, 0.22, hi) * (1.0 - complexion);
     if (detail <= 0.0) {
         return vec3<f32>(1.0);
     }

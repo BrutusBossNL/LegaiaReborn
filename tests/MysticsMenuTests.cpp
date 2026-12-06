@@ -3,9 +3,36 @@
 #include <cassert>
 #include <cstdint>
 #include <fstream>
+#include <map>
 #include <string>
 
 namespace {
+void check_party_cheats() {
+    using namespace ps2::reborn;
+    constexpr std::uint32_t lang = 0x003fb7d0, maya = lang + 0x48, party = 0x003fdc9c, money = 0x003fc3b8;
+    std::map<std::uint32_t, std::uint32_t> memory{
+        {lang, 180}, {lang + 2, 60}, {lang + 4, 20}, {lang + 6, 3},
+        {maya, 255}, {maya + 2, 170}, {money, 500},
+        {party, 0}, {party + 1, 0xff}, {party + 2, 0xff}, {party + 3, 0xff}, {party + 4, 0xff},
+    };
+    const auto read = [&](std::uint32_t address) { return memory[address]; };
+    const auto write = [&](std::uint32_t address, std::uint32_t value) { memory[address] = value; };
+    StatCaps stats;
+    const auto run = [&](std::uint32_t mask) { stats.apply(mask, read, read, read, write, write); };
+    assert(!matches_us_boot({}));
+    run(member_option(0, 0) | member_option(0, 3) | member_option(1, 2) | cash);
+    assert(memory[lang] == 9999 && memory[lang + 2] == 60);
+    assert(memory[lang + 4] == 20 && memory[lang + 6] == 20);
+    assert(memory[maya + 2] == 170 && memory[money] == 9999999);
+    memory[party + 1] = 1;
+    memory[money] -= 50;
+    run(member_option(0, 1) | member_option(0, 2) | member_option(1, 2) | cash);
+    assert(memory[lang] == 180 && memory[lang + 2] == 180);
+    assert(memory[lang + 4] == 9999 && memory[maya + 2] == 255 && memory[money] == 9999999);
+    run(0);
+    assert(memory[lang + 4] == 20 && memory[money] == 9999999);
+}
+
 void write_bmp(const std::string &path, const quickmenu::Picture &picture) {
     std::ofstream out(path, std::ios::binary);
     const auto put = [&](std::uint32_t value, int bytes) {
@@ -50,7 +77,9 @@ int main(int argc, char **argv) {
     menu.move(1);
     assert(menu.side() == Command::resolution);
 
+    check_party_cheats();
     Values values;
+    values.cheats_available = true;
     values.resolution = "1920 x 1080";
     values.display_mode = "Borderless";
     values.renderer = "Vulkan";
@@ -82,6 +111,12 @@ int main(int argc, char **argv) {
     if (argc > 1) write_bmp(std::string(argv[1]) + "/cheats.bmp", picture);
     menu.draw(640, 480, values, picture);
     assert(picture.width <= 640 && picture.height <= 480);
+    menu.move(1);
+    assert(menu.side() == Command::cheat_character);
+    menu.move(1);
+    assert(menu.side() == Command::cheat_max_hp);
+    menu.move(4);
+    assert(menu.choose() == Command::cheat_cash);
     menu.move(1);
     assert(menu.choose() == Command::none && menu.quit_armed());
     assert(menu.switch_tab(1));

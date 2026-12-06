@@ -4,6 +4,11 @@
 
 ### New
 
+- Expand skin protection in Full HD and validate the changes on Nancy.
+- Add US field-party HP and MP cheats and Unlimited Cash to the optional
+  Mystics F1 patch.
+- Document separate game and interface localization, including findings
+  from US field and battle message data.
 - Full HD adds directional wood grain, irregular foliage detail, ripple
   highlights on compatible water overlays and a subtle sky color grade.
 - Local Blender retargeting of Lang's head and neck motion onto the two

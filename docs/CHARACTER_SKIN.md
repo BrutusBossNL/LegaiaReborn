@@ -13,6 +13,13 @@ Vulkan. The shader also compiled and rendered the dialogue on Direct3D 12
 and rendered the opening village on Vulkan. The original model silhouette
 and facial animation remain visible. A full-game character audit is pending.
 
+Revision 6 protects a wider range of warm shadows and highlights with
+gradual color boundaries. Before and after Vulkan captures of Nancy at
+frames 7330, 7420 and 7500 show reduced procedural markings on exposed skin.
+Direct3D 12 captured frame 7420 with the same shader. Warm-colored props and
+cloth can also receive less procedural grain. The game still supplies the
+skin texture, lighting and model shape.
+
 ## Original Blender portrait
 
 The portrait demonstrates a smoothly subdivided head mesh, a UV skin

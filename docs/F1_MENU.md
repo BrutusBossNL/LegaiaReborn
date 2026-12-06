@@ -14,6 +14,16 @@ original game's 2D filtering. This patch changes the port's settings overlay,
 which keeps its built-in font. It does not replace the original game's menus
 or text assets.
 
+The optional party cheat patch adds a **Party member** selector for Lang,
+Maya, Kazan, Sharon and Ayne. **Max HP** and **Max MP** raise the selected
+member's cap to 9,999. **Infinite HP** and **Infinite MP** refill to the
+current cap. The cheats use the field party values for recruited members.
+Combat has separate state and is not covered by this patch. **Unlimited
+Cash** tops up the purse to 9,999,999. These toggles start off each session.
+The game's save system can save effects such as the resulting cash balance.
+The runtime checks the US boot executable's size and fingerprint before
+enabling the new options. Item consumption is not modified.
+
 ## Reapply after unpacking a fresh Mystics v0.1.2 source package
 
 The patch is for the unmodified `ps2-native-recomp` subtree of the
@@ -28,16 +38,23 @@ From the LegaiaReborn root, point Git at the engine folder relative to the repo:
 $engine = 'local/providers/mystics-v0.1.2/source/Mystics-windows/ps2-native-recomp'
 git apply --no-index --check --ignore-space-change "--directory=$engine" patches/mystics-f1-menu.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-f1-menu.patch
+git apply --no-index --check --ignore-space-change "--directory=$engine" patches/mystics-party-cheats.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-cheats.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already
-exists, Ninja can rebuild the altered host objects and relink them with the
-existing objects. Close the game before replacing its executable. Keep the
+exists, Ninja can rebuild the standalone runtime archive before rebuilding
+and relinking the host executable. Close the game before replacing it. Keep the
 previous executable locally for rollback.
 
 `tests/MysticsMenuTests.cpp` links with `host/quickmenu.cpp` using the host
-headers. Its original fixtures check tab switching, cheat selection, mouse
+and runtime include paths. Synthetic RAM covers independent caps and
+refills, unrecruited members, and spending under the cash toggle. The menu
+fixtures check tab switching, cheat selection, mouse
 hit areas, the keyboard subpage, confirmation reset and a 640×480 layout.
 The test can write a bitmap preview of each principal view. The Windows host
 objects compiled and the existing native executable was relinked locally.
-Physical controller navigation and an in-game visual check remain unverified.
+In an isolated local Windows play session, keyboard input opened F1, selected
+Lang's Max HP and Infinite HP, and resumed the Nohl dialogue. The game's
+party record changed from 180/180 to 9,999/9,999. Physical controller
+navigation and the other members still need in-game checks.

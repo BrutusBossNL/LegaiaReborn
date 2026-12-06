@@ -4,10 +4,11 @@ namespace LegaiaReborn
 {
     static class TerrainDetail
     {
-        public const string Filename = "legaiabuild-materials-v5.wgsl";
-        public const string PreviousFilename = "legaiabuild-materials-v4.wgsl";
+        public const string Filename = "legaiabuild-materials-v6.wgsl";
+        public const string PreviousFilename = "legaiabuild-materials-v5.wgsl";
         public static readonly string[] FallbackFilenames = {
-            PreviousFilename, "legaiabuild-materials-v3.wgsl", "legaiabuild-materials-v2.wgsl", "legaiabuild-terrain-v1.wgsl"
+            PreviousFilename, "legaiabuild-materials-v4.wgsl", "legaiabuild-materials-v3.wgsl",
+            "legaiabuild-materials-v2.wgsl", "legaiabuild-terrain-v1.wgsl"
         };
         const string ShaderHash = "903D3D213B71785954EDB95728DF3BCB99BB300A0AA6087A8CB827D9859E6E37";
         const string PlotAnchor = "fn plot(s: Setup,";
