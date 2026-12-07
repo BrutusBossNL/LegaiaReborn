@@ -110,6 +110,8 @@ def fit_mesh(model, source, bindings, target, bone_map, arms):
         # The field model has a sleeve simulation that depends on its field actor data.
         if part.flags & 0x2000:
             struct.pack_into("<I", adjusted, header + 16, part.flags & ~0x2000)
+        if part.name.startswith("belhd"):
+            struct.pack_into("<I", adjusted, header + 16, part.flags & ~0x800)
         vertices, normals = (16 + value for value in struct.unpack_from("<2I", model, header + 20))
         displaced = []
         normal_bones = []
@@ -135,7 +137,10 @@ def fit_mesh(model, source, bindings, target, bone_map, arms):
         struct.pack_into("<6f", adjusted, header + 40, *bounds)
         if bind is not None:
             for index, bone in enumerate(names):
-                struct.pack_into("<3f", adjusted, bind + 16 * index, *target[bone_map[bone]])
+                # The face pass retains Velna's head origin. Its rigid eyes
+                # and hair follow the same joint independently of skinning.
+                center = source[bone] if part.name == "bels_00" else target[bone_map[bone]]
+                struct.pack_into("<3f", adjusted, bind + 16 * index, *center)
     return adjusted
 
 
