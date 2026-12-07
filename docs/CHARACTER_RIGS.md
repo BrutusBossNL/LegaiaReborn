@@ -146,6 +146,13 @@ content.
 Use a separate test card to validate a modded disc with the Windows executable's
 explicit `--disc` and `--memcard` arguments.
 
+Pass `--hide-upper` to keep Sharon's original model and suppress its separate
+upper garment geometry. It uses the original torso and skin material. With
+`--include-scenes`, the change also targets the reviewed field and scene
+archives. Pass `--velna-body` to preview a separate adult donor in Velna's
+standalone boss package. It preserves Velna's head, face and motion slot
+tables. The Velna option targets her own boss asset only.
+
 ## Reusable online assets
 
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)

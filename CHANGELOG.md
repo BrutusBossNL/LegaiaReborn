@@ -10,6 +10,8 @@
 
 ### New
 
+- Add a local outfit variant for Sharon's original model and an experimental
+  independent body for Velna's standalone boss asset.
 - Add an experimental local ISO importer for Sharon's equipment variants
   and embedded field and scene models.
 - Add an offline CC0 body rig and retarget previews for Maya and Sharon

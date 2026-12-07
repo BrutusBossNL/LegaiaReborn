@@ -29,6 +29,7 @@ TARGETS = {
 TARGETS.update({f"ply03{letter}": ("ply03", "ronstd") for letter in string.ascii_lowercase[1:] if letter != "h"})
 TARGETS["ply03h_"] = ("ply03", "ronstd")
 PARTS = (b"rons_00", b"rons_01", b"rons_02")
+VELNA_PARTS = tuple(f"bels_{number:02d}".encode("ascii") for number in range(6))
 SCENES = tuple(f"data/field/aa_pam/{name}.pam" for name in (
     "azito", "barrack", "camp", "dop_end", "doplin_2", "drakin", "drakin_2", "gabel",
     "gesui", "goodare2", "goodaren", "goodauct", "goodcasi", "goodend", "goodmain",
@@ -47,12 +48,12 @@ def game_axes(point):
     return Vector((point.x, -point.z, -point.y))
 
 
-def bind_parts(data, motion):
+def bind_parts(data, motion, names=PARTS):
     if struct.unpack_from("<2I", data) != (1, 4):
         raise ValueError("Unexpected model container.")
     parts = []
     slot = 0
-    for index, name in enumerate(PARTS):
+    for index, name in enumerate(names):
         header = 16 + 160 * index
         if data[header + 112:header + 128].rstrip(b"\0") != name:
             raise ValueError("Unexpected body part order.")
@@ -83,15 +84,17 @@ def donor_mesh(directory, ratio):
     return body, rig
 
 
-def donor_assignment(body, rig, parts):
+def donor_assignment(body, rig, parts, velna=False):
     mapping = body_tools.SHARON | {"spine01": "bd01", "spine03": "bd01", "spine05": "bd00", "neck01": "nk00"}
+    if velna:
+        mapping.update({"wrist.L": "bellh02", "wrist.R": "belrh02"})
     centers = {name: position for part in parts for name, position in part[-1].items()}
     rest = {bone.name: game_axes(bone.head_local) for bone in rig.data.bones}
     for side, prefix in (("L", "l"), ("R", "r")):
         arm, elbow = (prefix + "h00", prefix + "h01")
         centers[mapping["wrist." + side]] = centers[elbow] + (centers[elbow] - centers[arm]) * 1.1
     height = max(v.co.z for v in body.data.vertices) - min(v.co.z for v in body.data.vertices)
-    scale = 9350 / height
+    scale = (9350 if not velna else abs(centers["hd00"].y - centers["lf02"].y) * 1.18) / height
 
     def center(name):
         return centers[mapping[name]]
@@ -136,10 +139,15 @@ def donor_assignment(body, rig, parts):
         output.append((fitted, normal.normalized(), game_weights))
     neck = -rest["head"].y + 0.015
     waist = -rest["root"].y - 0.07
-    faces = [[], [], []]
+    faces = [[] for _ in parts]
     for tri in body.data.loop_triangles:
         average = sum(body.data.vertices[i].co.z for i in tri.vertices) / 3
         part = 0 if average >= neck else 2 if average < waist else 1
+        if velna and part == 2:
+            floor = (-rest["lowerleg01.L"].y - rest["lowerleg01.R"].y) / 2
+            x = sum(body.data.vertices[i].co.x for i in tri.vertices)
+            if average < floor:
+                part = 5 if x > 0 else 4
         faces[part].append(tuple(reversed(tri.vertices)))
     return output, faces
 
@@ -189,17 +197,59 @@ def native_part(data, part, points, faces, texture_sample):
     return True
 
 
+def clear_part_positions(data, header):
+    position = 16 + struct.unpack_from("<I", data, header + 20)[0]
+    count = struct.unpack_from("<H", data, header + 64)[0]
+    if not header < position <= len(data) - count * 16:
+        raise ValueError("Unexpected accessory position table.")
+    data[position:position + count * 16] = bytes(count * 16)
+
+
 def hide_accessories(data):
     for index in range(3, data[19]):
         header = 16 + index * 160
         name = data[header + 112:header + 128].rstrip(b"\0")
-        if name in (b"ronkng00", b"ronknb00"):
+        if name not in (b"ronkng00", b"ronknb00"):
+            clear_part_positions(data, header)
+
+
+def hide_original_upper(original):
+    model = bytearray(original)
+    if struct.unpack_from("<2I", model) != (1, 4):
+        raise ValueError("Unexpected original model container.")
+    matches = []
+    for index in range(model[19]):
+        header = 16 + index * 160
+        if model[header + 112:header + 128].rstrip(b"\0") == b"ronbr00":
+            matches.append(header)
+    if len(matches) != 1:
+        raise ValueError("Expected one original Sharon upper outfit part.")
+    clear_part_positions(model, matches[0])
+    return model
+
+
+def replace_velna_body(original, clip, directory):
+    parts = bind_parts(original, clip, VELNA_PARTS)
+    sample = struct.unpack_from("<II2H", original, parts[0][3] + 16)
+    for ratio in (0.023, 0.019, 0.015, 0.012, 0.010, 0.008, 0.006):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        mesh, rig = donor_mesh(directory, ratio)
+        points, surfaces = donor_assignment(mesh, rig, parts, velna=True)
+        model = bytearray(original)
+        body_parts = (1, 2, 4, 5)
+        if not all(native_part(model, parts[i], points, surfaces[i], sample) for i in body_parts):
             continue
-        position = 16 + struct.unpack_from("<I", data, header + 20)[0]
-        count = struct.unpack_from("<H", data, header + 64)[0]
-        if not header < position <= len(data) - count * 16:
-            raise ValueError("Unexpected accessory position table.")
-        data[position:position + count * 16] = bytes(count * 16)
+        # Preserve the head, hair and facial attachments. Suppress the unused
+        # skirt panel and rigid garment/hand accessories below the head.
+        panel, _, _, _, count, weights, _, _ = parts[3]
+        clear_part_positions(model, panel)
+        for i in range(count):
+            struct.pack_into("<4B", model, weights + i * 4, 0, 100, 0, 0)
+        for index in range(19, model[19]):
+            clear_part_positions(model, 16 + index * 160)
+        print(f"Velna boss: {sum(len(surfaces[i]) for i in body_parts)} replacement triangles.")
+        return model
+    raise ValueError("Velna's replacement exceeded the reviewed display lists.")
 
 
 def replace_body(original, clip, directory, label, mesh_cache):
@@ -305,8 +355,12 @@ def encode_changed_window(source, original, tokens, start, replacement):
 
 def patch_disc(args):
     names = {f"data/battle/{target}.tmd" for target in TARGETS}
-    names |= {f"data/battle/{motion}.mov" for motion, _ in TARGETS.values()}
-    decoder = motion_tools.load_decoder(args.decoder)
+    if not args.hide_upper:
+        names |= {f"data/battle/{motion}.mov" for motion, _ in TARGETS.values()}
+    if args.velna_body:
+        names |= {"data/battle/monb00.tmd", "data/battle/monb00.mov"}
+    if not args.hide_upper or args.velna_body:
+        decoder = motion_tools.load_decoder(args.decoder)
     compressed_scenes = tuple(scene.replace("/aa_pam/", "/").removesuffix(".pam") + ".lzs" for scene in SCENES)
     with args.disc.open("rb") as source:
         if hashlib.file_digest(source, "sha256").hexdigest() != disc_tools.DISC_SHA256:
@@ -323,10 +377,17 @@ def patch_disc(args):
         clips = {}
         for target, (motion, rest) in TARGETS.items():
             path = f"data/battle/{target}"
+            if args.hide_upper:
+                patches[path + ".tmd"] = hide_original_upper(contents[path + ".tmd"])
+                continue
             if motion not in clips:
                 archive = contents[f"data/battle/{motion}.mov"]
                 clips[motion] = motion_tools.decode_clips(archive, decoder, {rest})[rest]
             patches[path + ".tmd"] = replace_body(contents[path + ".tmd"], clips[motion], args.donor, target, mesh_cache)
+        if args.velna_body:
+            velna_model = "data/battle/monb00.tmd"
+            velna_clip = motion_tools.decode_clips(contents["data/battle/monb00.mov"], decoder, {"belstd"})["belstd"]
+            patches[velna_model] = replace_velna_body(contents[velna_model], velna_clip, args.donor)
         if args.include_scenes:
             replacement = None
             for scene, compressed_scene in zip(SCENES, compressed_scenes):
@@ -334,8 +395,9 @@ def patch_disc(args):
                 scene_data = disc_tools.read_at(source, disc_offset, size)
                 local_offset = embedded_offset(scene_data, scene)
                 if replacement is None:
-                    replacement = replace_body(scene_data[local_offset:local_offset + EMBEDDED_SIZE],
-                                               clips["fsharon"], args.donor, "Embedded Sharon", mesh_cache)
+                    original = scene_data[local_offset:local_offset + EMBEDDED_SIZE]
+                    replacement = hide_original_upper(original) if args.hide_upper else replace_body(
+                        original, clips["fsharon"], args.donor, "Embedded Sharon", mesh_cache)
                 embedded[disc_offset + local_offset] = replacement
                 if compressed_scene in index:
                     source_bytes = disc_tools.read_at(source, *index[compressed_scene])
@@ -371,6 +433,10 @@ def main():
     parser.add_argument("decoder", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--include-scenes", action="store_true")
+    parser.add_argument("--hide-upper", action="store_true",
+                        help="Hide the standalone upper garment on the original Sharon mesh.")
+    parser.add_argument("--velna-body", action="store_true",
+                        help="Replace the standalone Velna boss body with the independent donor.")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     args.donor = args.donor.resolve()
     args.output = args.output.resolve()
