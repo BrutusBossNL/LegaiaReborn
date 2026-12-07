@@ -1,0 +1,92 @@
+diff --git a/runtime/include/ps2/reborn_cheats.hpp b/runtime/include/ps2/reborn_cheats.hpp
+--- a/runtime/include/ps2/reborn_cheats.hpp
++++ b/runtime/include/ps2/reborn_cheats.hpp
+@@ -22,6 +22,10 @@
+ }
+
+ inline constexpr std::array members{"Lang", "Maya", "Kazan", "Sharon", "Ayne"};
++inline std::atomic<bool> swap_actor_names{false};
++inline const char *member_display_name(unsigned member) {
++    return swap_actor_names.load(std::memory_order_relaxed) && member == 1 ? "Velna" : members[member];
++}
+ inline constexpr std::uint32_t cash = 1u << (4 * members.size());
+ constexpr std::uint32_t member_option(unsigned member, unsigned option) {
+     return 1u << (4 * member + option);
+diff --git a/runtime/src/system.cpp b/runtime/src/system.cpp
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -138,6 +138,21 @@
+
+ void setup_boot_text(std::span<const std::uint8_t> data) {
+     g_reborn_boot_text = reborn::boot_text_slots(data);
++    constexpr std::string_view marker = "LRB-ACTOR-SWAP1";
++    std::array<char, disc::kSector> description{};
++    reborn::swap_actor_names = g_options.disc_program && disc::read(16, 1, description.data()) &&
++        std::string_view(description.data() + 883, marker.size()) == marker;
++    if (reborn::swap_actor_names.load(std::memory_order_relaxed)) {
++        constexpr std::array maya{0x3a2570u, 0x3a3d58u, 0x3a4460u};
++        constexpr std::array velna{0x3a25a8u, 0x3a3db0u, 0x3a4510u};
++        for (const auto offset : maya)
++            g_reborn_boot_text.push_back({offset, {'V', 'e', 'l', 'n', 'a', 0, 0, 0}});
++        for (const auto offset : velna)
++            g_reborn_boot_text.push_back({offset, {'M', 'a', 'y', 'a', 0, 0, 0, 0}});
++        std::ranges::sort(g_reborn_boot_text, {}, &reborn::BootTextSlot::offset);
++        write_boot_text();
++        std::fprintf(stderr, "[reborn] Applied Maya/Velna menu names.\n");
++    }
+     const auto path = os::env("REBORN_BOOT_TEXT");
+     if (path.empty()) return;
+     std::ifstream input(os::path(path), std::ios::binary);
+@@ -854,6 +869,7 @@
+     g_reborn_us.store(false, std::memory_order_relaxed);
+     g_reborn_caps = {};
+     g_reborn_boot_text.clear();
++    reborn::swap_actor_names = false;
+     if (data.size() < 52 || std::memcmp(data.data(), "\x7f" "ELF", 4) != 0) return false;
+     const auto u32 = [&](std::size_t o) { std::uint32_t v; std::memcpy(&v, data.data() + o, 4); return v; };
+     const auto u16 = [&](std::size_t o) { std::uint16_t v; std::memcpy(&v, data.data() + o, 2); return v; };
+diff --git a/host/quickmenu.cpp b/host/quickmenu.cpp
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -217,7 +217,7 @@
+     }
+     case Command::always_escape: return {"Always Escape", v.always_escape ? "On" : "Off"};
+     case Command::cheat_character:
+-        return {"Party member", v.cheats_available ? ps2::reborn::members[v.cheat_character] : "US disc required"};
++        return {"Party member", v.cheats_available ? ps2::reborn::member_display_name(v.cheat_character) : "US disc required"};
+     case Command::cheat_max_hp:
+     case Command::cheat_max_mp: {
+         static constexpr const char *names[] = {"Max HP", "Max MP"};
+diff --git a/scripts/port.sh b/scripts/port.sh
+--- a/scripts/port.sh
++++ b/scripts/port.sh
+@@ -205,7 +205,7 @@
+
+ reborn_probes=()
+ if [ "$name" = legaia2 ] && [ "$(basename "$elf")" = SLUS_204.14 ]; then
+-  printf '%s\n' 00253400 00266534 > "$game/reborn-probes.txt"
++  printf '%s\n' 00253400 00266534 001AFE70 > "$game/reborn-probes.txt"
+   reborn_probes=(--probes "$game/reborn-probes.txt")
+ fi
+ translate() { "$tools/eerecomp" "$elf" "${reborn_probes[@]}" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${toggles[@]}" --out "$generated" | tail -1; }
+diff --git a/runtime/src/dispatch.cpp b/runtime/src/dispatch.cpp
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -422,6 +422,17 @@
+ }
+
+ void probe(Cpu &c, std::uint32_t pc) {
++    if (pc == 0x001AFE70u) {
++        if (reborn::swap_actor_names.load(std::memory_order_relaxed)) {
++            const auto text = c.r[5].w[0];
++            // The original name can come from the loaded party record.
++            // Redirect the menu's string argument without editing that record.
++            if ((text == 0x003fe02cu || text == 0x003fde71u || text == 0x003fde64u) &&
++                ld32(text) == 0x6179614du && ld8(text + 4) == 0)
++                c.r[5].sd[0] = 0x004a1570u;
++        }
++        return;
++    }
+     if (pc == 0x00253400u && reborn_cheats_available()) {
+         // The game has finished rebuilding the equipped member's field stats.
+         const auto member = c.r[20].w[0];

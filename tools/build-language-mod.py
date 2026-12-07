@@ -48,7 +48,7 @@ def iso_extent(record):
     return sector * SECTOR, size
 
 
-def root_extents(disc, wanted=frozenset({"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN"})):
+def root_extents(disc, wanted=frozenset({"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN"}), *, records=False):
     pvd = read_at(disc, 16 * SECTOR, SECTOR)
     if pvd[:7] != b"\x01CD001\x01":
         raise ValueError("Unsupported ISO volume.")
@@ -70,19 +70,15 @@ def root_extents(disc, wanted=frozenset({"FS.DIR", "FS.BIN", "FS1.BIN", "FS2.BIN
         if name in wanted:
             if name in entries or record[25] & 0x82:
                 raise ValueError("Unexpected archive extent.")
-            entries[name] = iso_extent(record)
+            extent = iso_extent(record)
+            entries[name] = (*extent, offset + cursor) if records else extent
         cursor += length
     if entries.keys() != wanted:
         raise ValueError("Disc is missing an expected root file.")
     return entries
 
 
-def archive_index(disc, resource_names=None):
-    extents = root_extents(disc)
-    directory_offset, directory_size = extents["FS.DIR"]
-    if not 16 <= directory_size <= 1024 * 1024:
-        raise ValueError("Invalid archive directory size.")
-    directory = bytearray(read_at(disc, directory_offset, directory_size))
+def crypt_archive_directory(directory):
     version, extensions, table = struct.unpack_from("<IHH", directory)
     if version != 2 or not 16 + 4 * extensions <= table <= len(directory) - 16:
         raise ValueError("Invalid archive directory header.")
@@ -91,6 +87,16 @@ def archive_index(disc, resource_names=None):
         word, = struct.unpack_from("<I", directory, offset)
         struct.pack_into("<I", directory, offset, word ^ key)
         key = (key * 5 + 1) & 0xffffffff
+    return extensions, table
+
+
+def archive_index(disc, resource_names=None, *, records=False):
+    extents = root_extents(disc)
+    directory_offset, directory_size = extents["FS.DIR"]
+    if not 16 <= directory_size <= 1024 * 1024:
+        raise ValueError("Invalid archive directory size.")
+    directory = bytearray(read_at(disc, directory_offset, directory_size))
+    extensions, table = crypt_archive_directory(directory)
 
     def name_at(offset, length, allow_empty=False):
         name = directory[offset:offset + length][::-1].rstrip(b"\0").decode("ascii").lower()
@@ -109,6 +115,7 @@ def archive_index(disc, resource_names=None):
         virtual += size // SECTOR
 
     index = {}
+    entries = {}
     seen = set()
 
     def walk(cursor, prefix, end, depth):
@@ -129,11 +136,13 @@ def archive_index(disc, resource_names=None):
             if name in seen:
                 raise ValueError("Duplicate archive file name.")
             seen.add(name)
-            eligible = (BATTLE.fullmatch(name) or FIELD.fullmatch(name)) if resource_names is None else name in resource_names
+            eligible = records or ((BATTLE.fullmatch(name) or FIELD.fullmatch(name)) if resource_names is None else name in resource_names)
             if sectors and eligible:
                 for first, last, physical in parts:
                     if first <= start < start + sectors <= last and sectors * SECTOR <= MAX_RESOURCE:
                         index[name] = (physical + (start - first) * SECTOR, sectors * SECTOR)
+                        if records:
+                            entries[name] = offset
                         break
         cursor += files * 16
         for _ in range(directories):
@@ -149,7 +158,7 @@ def archive_index(disc, resource_names=None):
         return cursor
 
     walk(table, "", len(directory), 0)
-    return index
+    return (index, directory, entries) if records else index
 
 
 def parse_battle(data):

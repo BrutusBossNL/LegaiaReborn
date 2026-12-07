@@ -153,25 +153,28 @@ archives. Pass `--velna-body` to preview a separate adult donor in Velna's
 standalone boss package. It preserves Velna's head, face and motion slot
 tables. The Velna option targets her own boss asset only.
 
-## Maya and Velna battle appearance swap
+## Maya and Velna appearance swap
 
 The local build tool takes the clothed models from the verified US disc.
-Velna appears in Maya's party slot during battles. Maya's field model
-fits in Velna's boss allocation for the encounter with Vestra. The tool
-retargets each model's bone slots and reshapes the sleeves for the
-recipient's rest pose. Both actors keep their existing motion clips,
-battle logic and UI labels. Exploration, cutscenes and the later Avalon
-encounters use their original assets.
+Velna appears in Maya's party slot during battles, exploration and the
+identified in-engine story scenes. Maya appears in Velna's scene and
+battle slots, including the encounter with Vestra. The tool adapts the
+bone maps to the recipient's motion clips and keeps combat logic intact.
+A local portrait updates the menu atlas and the system package used at
+startup. The Mystics patches in F1_MENU.md apply display names in the
+game and F1 menus without editing the saved party record. Scripted dialogue,
+recorded voices, pre-rendered video and Avalon's model keep their original
+assets.
 
 ```powershell
-python tools/build-battle-model-swap.py your-disc.iso local/legaia2-decomp/tools local/MayaVelnaSwap.iso
+python tools/build-character-swap.py your-disc.iso local/legaia2-decomp/tools local/MayaVelnaSwap.iso --portrait local/velna-portrait.ppm
 ```
 
 In the launcher, select **Mods → Choose modded ISO** and pick the generated
 image. **Play** starts the active Windows build with that image.
 **Use build disc** restores the build's configured image. Keep the modded
-image local. Test battle models using a save from before entering a fight
-so the runtime loads the replacements from the disc.
+image and the 56×64 binary RGB portrait local. Resume from an in-game
+save to let the runtime reload the changed archive directory.
 
 ## Reusable online assets
 

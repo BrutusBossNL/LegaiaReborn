@@ -12,6 +12,8 @@
 
 ### New
 
+- Extend the clothed Maya and Velna model swap to exploration and scene
+  archives, with a replacement status portrait and menu names.
 - Build a local clothed Maya and Velna appearance swap for battles and
   select a modded disc in the launcher without changing the active build.
 - Add a local outfit variant for Sharon's original model and an experimental
