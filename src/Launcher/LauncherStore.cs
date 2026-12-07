@@ -14,6 +14,7 @@ namespace LegaiaReborn
         public string BuilderPath = "";
         public string Channel = "Experimental";
         public string TextureIndex = "";
+        public string ModDisc = "";
         public string Profile = GraphicsProfile.FullHd;
         public bool TerrainEnabled = true;
         public bool LightingEnabled = true;
@@ -43,7 +44,8 @@ namespace LegaiaReborn
         {
             if (!File.Exists(SettingsPath)) return;
             string[] fields = ReadSmall(SettingsPath, 65536).Split('\n');
-            bool v7 = fields.Length >= 9 && fields[0] == "launcher-7";
+            bool v8 = fields.Length >= 10 && fields[0] == "launcher-8";
+            bool v7 = v8 || (fields.Length >= 9 && fields[0] == "launcher-7");
             bool v6 = v7 || (fields.Length >= 8 && fields[0] == "launcher-6");
             bool v5 = v6 || (fields.Length >= 7 && fields[0] == "launcher-5");
             bool v4 = v5 || (fields.Length == 6 && fields[0] == "launcher-4");
@@ -58,7 +60,8 @@ namespace LegaiaReborn
                 {
                     TerrainEnabled = !v6 || fields[6] != "off";
                     LightingEnabled = !v7 || fields[7] != "off";
-                    int activeField = v7 ? 8 : v6 ? 7 : 6;
+                    ModDisc = v8 ? fields[8] : "";
+                    int activeField = v8 ? 9 : v7 ? 8 : v6 ? 7 : 6;
                     Installations.Clear();
                     for (int i = activeField + 1; i < fields.Length; i++) AddInstallation(fields[i]);
                     int active = FindInstallation(fields[activeField]);
@@ -96,8 +99,8 @@ namespace LegaiaReborn
         public void SaveSettings()
         {
             string contents = String.Join("\n", new[] {
-                "launcher-7", IsoPath, BuilderPath, Channel, TextureIndex, Profile,
-                TerrainEnabled ? "on" : "off", LightingEnabled ? "on" : "off", ActiveInstallation
+                "launcher-8", IsoPath, BuilderPath, Channel, TextureIndex, Profile,
+                TerrainEnabled ? "on" : "off", LightingEnabled ? "on" : "off", ModDisc, ActiveInstallation
             });
             if (Installations.Count != 0) contents += "\n" + String.Join("\n", Installations);
             if (Encoding.UTF8.GetByteCount(contents) > 65536) throw new IOException("Launcher preferences exceed their size limit.");

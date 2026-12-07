@@ -153,6 +153,26 @@ archives. Pass `--velna-body` to preview a separate adult donor in Velna's
 standalone boss package. It preserves Velna's head, face and motion slot
 tables. The Velna option targets her own boss asset only.
 
+## Maya and Velna battle appearance swap
+
+The local build tool takes the clothed models from the verified US disc.
+Velna appears in Maya's party slot during battles. Maya's field model
+fits in Velna's boss allocation for the encounter with Vestra. The tool
+retargets each model's bone slots and reshapes the sleeves for the
+recipient's rest pose. Both actors keep their existing motion clips,
+battle logic and UI labels. Exploration, cutscenes and the later Avalon
+encounters use their original assets.
+
+```powershell
+python tools/build-battle-model-swap.py your-disc.iso local/legaia2-decomp/tools local/MayaVelnaSwap.iso
+```
+
+In the launcher, select **Mods → Choose modded ISO** and pick the generated
+image. **Play** starts the active Windows build with that image.
+**Use build disc** restores the build's configured image. Keep the modded
+image local. Test battle models using a save from before entering a fight
+so the runtime loads the replacements from the disc.
+
 ## Reusable online assets
 
 - [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)

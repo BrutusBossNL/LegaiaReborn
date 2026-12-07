@@ -19,7 +19,8 @@ static class GraphicsProfileTests
             Environment.GetEnvironmentVariable("PS2_TEX_OVERRIDE_DIR"),
             Environment.GetEnvironmentVariable("PS2_GS_SHADER"),
             Environment.GetEnvironmentVariable("PS2_BLIT_SHADER"),
-            Environment.GetEnvironmentVariable("REBORN_DISABLE_MODELS")
+            Environment.GetEnvironmentVariable("REBORN_DISABLE_MODELS"),
+            String.Join("\n", Environment.GetCommandLineArgs(), 1, Environment.GetCommandLineArgs().Length - 1)
         });
         return 0;
     }
@@ -60,6 +61,9 @@ static class GraphicsProfileTests
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", false);
             VerifyLaunch(root, settings, index, GraphicsProfile.FullHd, "4", index, "1920x1080", "16:9", "sharp_edges", "2", true, false);
             VerifyLaunch(root, settings, index, GraphicsProfile.Original, "1", "0", "640x480", "4:3", "crisp", "0");
+            string mod = Path.Combine(root, "character swap.iso");
+            File.WriteAllText(mod, "");
+            VerifyLaunch(root, settings, index, GraphicsProfile.Original, "1", "0", "640x480", "4:3", "crisp", "0", modDisc: mod);
             Console.WriteLine("PASS graphics profile migration, persistence and child process configuration");
         }
         finally { Directory.Delete(root, true); }
@@ -67,9 +71,9 @@ static class GraphicsProfileTests
 
     static void VerifyLaunch(string root, string settings, string index, string profile,
         string scale, string texture, string resolution, string aspect, string filter, string text,
-        bool terrainEnabled = true, bool lightingEnabled = true, string expectedTerrain = TerrainDetail.Filename)
+        bool terrainEnabled = true, bool lightingEnabled = true, string expectedTerrain = TerrainDetail.Filename, string modDisc = "")
     {
-        using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled, lightingEnabled))
+        using (var child = MysticsLaunch.Start(root, index, profile, terrainEnabled, lightingEnabled, modDisc))
         {
             Check(child.WaitForExit(10000) && child.ExitCode == 0, "The synthetic game failed to start.");
         }
@@ -77,7 +81,10 @@ static class GraphicsProfileTests
         string shader = profile == GraphicsProfile.Original || !terrainEnabled ? "" : Path.Combine(root, expectedTerrain);
         string present = profile == GraphicsProfile.Original || !lightingEnabled ? "" : Path.Combine(root, SceneLighting.Filename);
         string modelBypass = profile == GraphicsProfile.Original ? "1" : "";
-        Check(env.Length == 6 && env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader &&
+        Check(env.Length == (modDisc.Length == 0 ? 7 : 8) &&
+            (modDisc.Length == 0 ? env[6] == "" : env[6] == "--disc" && env[7] == modDisc),
+            "The synthetic game received the wrong disc arguments.");
+        Check(env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader &&
             env[4] == present && env[5] == modelBypass,
             "The synthetic game received the wrong environment.");
         string ini = File.ReadAllText(settings);

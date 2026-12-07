@@ -10,6 +10,8 @@
 
 ### New
 
+- Build a local clothed Maya and Velna appearance swap for battles and
+  select a modded disc in the launcher without changing the active build.
 - Add a local outfit variant for Sharon's original model and an experimental
   independent body for Velna's standalone boss asset.
 - Add an experimental local ISO importer for Sharon's equipment variants

@@ -29,7 +29,7 @@ try {
             'tools/render-landscape-study.py', 'tools/foliage_geometry.py', 'tools/scatter-terrain-foliage.py',
             'tools/render-skin-study.py', 'tools/build-portrait-rig.py', 'tools/retarget-portrait-motion.py',
             'tools/retarget-body-model.py',
-            'tools/build-resource-pack.py', 'tools/build-language-mod.py',
+            'tools/build-resource-pack.py', 'tools/build-language-mod.py', 'tools/build-battle-model-swap.py',
             'tools/import-character-model.py', 'tools/import-sharon-model.py', 'tests/test-language-mod.py',
             'patches/mystics-f1-menu.patch', 'patches/mystics-party-cheats.patch',
             'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch',

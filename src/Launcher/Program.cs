@@ -29,7 +29,7 @@ namespace LegaiaReborn
                 {
                     if (!LauncherStore.IsManaged) throw new InvalidOperationException("This mode requires RecompLauncher.");
                     store.ReadSettings();
-                    using (var game = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled, store.LightingEnabled))
+                    using (var game = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled, store.LightingEnabled, store.ModDisc))
                     {
                         game.WaitForExit();
                         return game.ExitCode;
@@ -64,6 +64,7 @@ namespace LegaiaReborn
         readonly Label settingsStatus = Caption("", Muted);
         readonly Label modsStatus = Caption("", Muted);
         readonly Label textureStatus = Caption("", Muted);
+        readonly Label modDiscStatus = Caption("", Muted);
         readonly CheckBox terrainDetail = new CheckBox { Text = "Enhanced materials and sprite edges", Dock = DockStyle.Fill,
             ForeColor = TextColor, BackColor = Canvas, Margin = Padding.Empty };
         readonly CheckBox sceneLighting = new CheckBox { Text = "Scene contrast, glow and sky tone", Dock = DockStyle.Fill,
@@ -306,7 +307,7 @@ namespace LegaiaReborn
 
         Control ModsPage()
         {
-            var page = Page("Mods", "Choose how Legaia 2 looks the next time it starts.", 30, 55, 42, 34, 34, 30, 55, 80, 0);
+            var page = Page("Mods", "Choose the graphics and local mods for your next session.", 30, 50, 34, 30, 30, 27, 49, 42, 27, 49, 50, 0);
             page.Controls.Add(Caption("Built-in graphics presets", TextColor), 0, 2);
             fullHd = ActionButton("Full HD (Default)", delegate { SelectGraphics(GraphicsProfile.FullHd); });
             originalGraphics = ActionButton("Original", delegate { SelectGraphics(GraphicsProfile.Original); });
@@ -320,6 +321,10 @@ namespace LegaiaReborn
             chooseTexture = ActionButton("Choose texture index", ChooseTextureIndex);
             page.Controls.Add(Actions(chooseTexture, ActionButton("Clear override", delegate { SetTextureIndex(""); })), 0, 8);
             page.Controls.Add(textureStatus, 0, 9);
+            page.Controls.Add(Caption("Optional modded disc image", TextColor), 0, 10);
+            page.Controls.Add(Actions(ActionButton("Choose modded ISO", ChooseModDisc),
+                ActionButton("Use build disc", delegate { SetModDisc(""); })), 0, 11);
+            page.Controls.Add(modDiscStatus, 0, 12);
             return page;
         }
 
@@ -674,8 +679,10 @@ namespace LegaiaReborn
             if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
             try
             {
-                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled, store.LightingEnabled)) { }
-                playStatus.Text = "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics.";
+                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled, store.LightingEnabled, store.ModDisc)) { }
+                playStatus.Text = store.ModDisc.Length == 0 ?
+                    "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics." :
+                    "Started Legaia 2 with " + Path.GetFileName(store.ModDisc) + ".";
             }
             catch (Exception error) { playStatus.Text = error.Message; }
         }
@@ -701,6 +708,26 @@ namespace LegaiaReborn
             catch (Exception error) { modsStatus.Text = error.Message; }
         }
 
+        void ChooseModDisc()
+        {
+            using (var dialog = new OpenFileDialog { Filter = "Local disc image (*.iso)|*.iso", CheckFileExists = true })
+            {
+                if (dialog.ShowDialog(this) == DialogResult.OK) SetModDisc(dialog.FileName);
+            }
+        }
+
+        void SetModDisc(string path)
+        {
+            string previous = store.ModDisc;
+            store.ModDisc = path;
+            try { PersistSettings(); RefreshMods(); }
+            catch (Exception error)
+            {
+                store.ModDisc = previous;
+                modDiscStatus.Text = error.Message;
+            }
+        }
+
         void RefreshMods()
         {
             bool original = store.Profile == GraphicsProfile.Original;
@@ -715,6 +742,7 @@ namespace LegaiaReborn
                 "1920 x 1080 output, widescreen, smoother edges, and sharper text.";
             textureStatus.Text = original ? "Texture overrides are paused in Original." :
                 store.TextureIndex.Length == 0 ? "Using Mystics' texture settings." : store.TextureIndex;
+            modDiscStatus.Text = store.ModDisc.Length == 0 ? "Using the active build's disc." : store.ModDisc;
         }
 
         void SelectGraphics(string profile)

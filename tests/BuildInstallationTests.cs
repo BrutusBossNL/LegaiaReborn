@@ -67,11 +67,13 @@ static class BuildInstallationTests
             Check(store.Installations.Count == 2, "The same directory was registered twice.");
             store.ActiveInstallation = second;
             store.TerrainEnabled = false;
+            store.ModDisc = disc;
             store.SaveSettings();
             store = new LauncherStore(preferences);
             store.ReadSettings();
             Check(store.HasBuildLibrary && store.Installations.Count == 2 && store.ActiveInstallation == second && !store.TerrainEnabled,
                 "The selected build did not survive launcher restart.");
+            Check(store.ModDisc == disc, "The selected modded disc did not survive launcher restart.");
             store.Installations.Clear();
             store.ActiveInstallation = "";
             store.SaveSettings();

@@ -6,11 +6,18 @@ namespace LegaiaReborn
 {
     static class MysticsLaunch
     {
-        public static Process Start(string directory, string textureIndex, string profile, bool terrainEnabled, bool lightingEnabled)
+        public static Process Start(string directory, string textureIndex, string profile, bool terrainEnabled, bool lightingEnabled, string modDisc = "")
         {
             string executable = Path.Combine(directory, "Legaia2.exe");
             if (!File.Exists(executable)) throw new FileNotFoundException("Build Legaia 2 before starting it.", executable);
             var start = new ProcessStartInfo { FileName = executable, WorkingDirectory = directory, UseShellExecute = false };
+            if (!String.IsNullOrEmpty(modDisc))
+            {
+                if (!Path.IsPathRooted(modDisc) || modDisc.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ||
+                    !String.Equals(Path.GetExtension(modDisc), ".iso", StringComparison.OrdinalIgnoreCase) || !File.Exists(modDisc))
+                    throw new IOException("The modded ISO is unavailable. Update it in Mods.");
+                start.Arguments = "--disc \"" + Path.GetFullPath(modDisc) + "\"";
+            }
             bool original = profile == GraphicsProfile.Original;
             if (!original && !String.IsNullOrEmpty(textureIndex))
             {
