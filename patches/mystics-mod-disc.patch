@@ -1,0 +1,70 @@
+diff --git a/host/settings.cpp b/host/settings.cpp
+--- a/host/settings.cpp
++++ b/host/settings.cpp
+@@ -335,11 +335,16 @@
+     if (!fs::is_regular_file(base_dir / "standalone.ini", error)) return true;
+     // a developer's start (an ELF of its own, a --disc) is left alone
+     std::vector<std::string> passed;
+-    std::string dropped;
++    std::string dropped, mod_disc;
+     for (int i = 1; i < argc; ++i) {
+         const std::string a = argv[i];
+         if (a == "--disc") return true;
+-        if (a == "--dev") g_standalone.dev = true;
++        if (a == "--mod-disc") {
++            if (i + 1 == argc || !mod_disc.empty()) return fail("Expected one modded disc image after --mod-disc.");
++            mod_disc = argv[++i];
++            if (mod_disc.empty()) return fail("The modded disc image path is empty.");
++        }
++        else if (a == "--dev") g_standalone.dev = true;
+         else if (i == 1 && !a.empty() && a[0] != '-') {
+             std::string ending = ps2::os::utf8(ps2::os::path(a).extension());
+             std::transform(ending.begin(), ending.end(), ending.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+@@ -384,14 +389,16 @@
+     if (g_settings.disc.empty())
+         return fail(g_standalone.title + " needs a disc image of your own copy of the game (" + g_standalone.serial + ", .iso).\n\n"
+                     "Put it in this folder:\n" + ps2::os::utf8(base_dir / "disc") + "\n\nor drop the .iso file onto the program.");
++    if (!mod_disc.empty() && !compatible_language_disc(ps2::os::path(mod_disc)))
++        return fail("The modded disc must use this game's supported US boot executable:\n" + mod_disc);
+     save();
+     std::fprintf(stderr, "[standalone] %s from %s; settings and saves in %s%s\n", g_standalone.title.c_str(), g_settings.disc.c_str(),
+                  g_standalone.user_dir.c_str(), g_standalone.dev ? " (--dev: developer menu and keys)" : "");
+
+     const auto combined = user / "models" / (std::string(language_code(g_settings.game_language)) + ".rbp");
+     const bool models_enabled = ps2::os::env("REBORN_DISABLE_MODELS") != "1";
+-    std::string active_disc = g_settings.disc;
+-    if (g_settings.game_language != 0) {
++    std::string active_disc = mod_disc.empty() ? g_settings.disc : mod_disc;
++    if (mod_disc.empty() && g_settings.game_language != 0) {
+         for (const bool preview : {false, true}) {
+             const auto path = language_disc(g_settings.game_language, preview);
+             if (!fs::is_regular_file(path, error)) continue;
+@@ -404,12 +411,16 @@
+             break;
+         }
+     }
+-    if (active_disc != g_settings.disc) {
++    if (!mod_disc.empty())
++        std::fprintf(stderr, "[reborn] Using local mod disc: %s\n", active_disc.c_str());
++    else if (active_disc != g_settings.disc)
+         std::fprintf(stderr, "[reborn] Using local language disc: %s\n", active_disc.c_str());
+-    } else if (models_enabled && fs::is_regular_file(combined, error)) {
++    if ((mod_disc.empty() && active_disc == g_settings.disc) &&
++        models_enabled && fs::is_regular_file(combined, error)) {
+         g_settings.game_language_now = g_settings.game_language;
+         ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(combined));
+-    } else if (g_settings.game_language != 0 && fs::is_regular_file(language_pack(g_settings.game_language), error)) {
++    } else if ((active_disc == g_settings.disc || !mod_disc.empty()) &&
++               g_settings.game_language != 0 && fs::is_regular_file(language_pack(g_settings.game_language), error)) {
+         g_settings.game_language_now = g_settings.game_language;
+         ps2::os::set_env("REBORN_GAME_OVERLAY", ps2::os::utf8(language_pack(g_settings.game_language)));
+     }
+@@ -419,7 +430,7 @@
+         ps2::os::set_env("REBORN_BOOT_TEXT", ps2::os::utf8(boot_text));
+     }
+     const auto model_pack = user / "models.rbp";
+-    if (models_enabled && fs::is_regular_file(model_pack, error)) ps2::os::set_env("REBORN_MODEL_OVERLAY", ps2::os::utf8(model_pack));
++    if (mod_disc.empty() && models_enabled && fs::is_regular_file(model_pack, error)) ps2::os::set_env("REBORN_MODEL_OVERLAY", ps2::os::utf8(model_pack));
+
+     // what the window and the graphics read when they start
+     const Settings &s = g_settings;

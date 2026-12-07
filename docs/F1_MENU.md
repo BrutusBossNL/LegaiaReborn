@@ -68,6 +68,7 @@ git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-editor.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-party-persistence.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-boot-text.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-mod-disc.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already

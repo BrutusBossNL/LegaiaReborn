@@ -82,7 +82,7 @@ static class GraphicsProfileTests
         string present = profile == GraphicsProfile.Original || !lightingEnabled ? "" : Path.Combine(root, SceneLighting.Filename);
         string modelBypass = profile == GraphicsProfile.Original ? "1" : "";
         Check(env.Length == (modDisc.Length == 0 ? 7 : 8) &&
-            (modDisc.Length == 0 ? env[6] == "" : env[6] == "--disc" && env[7] == modDisc),
+            (modDisc.Length == 0 ? env[6] == "" : env[6] == "--mod-disc" && env[7] == modDisc),
             "The synthetic game received the wrong disc arguments.");
         Check(env[0] == scale && env[1] == texture && env[2] == "0" && env[3] == shader &&
             env[4] == present && env[5] == modelBypass,

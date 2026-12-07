@@ -16,7 +16,7 @@ namespace LegaiaReborn
                 if (!Path.IsPathRooted(modDisc) || modDisc.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ||
                     !String.Equals(Path.GetExtension(modDisc), ".iso", StringComparison.OrdinalIgnoreCase) || !File.Exists(modDisc))
                     throw new IOException("The modded ISO is unavailable. Update it in Mods.");
-                start.Arguments = "--disc \"" + Path.GetFullPath(modDisc) + "\"";
+                start.Arguments = "--mod-disc \"" + Path.GetFullPath(modDisc) + "\"";
             }
             bool original = profile == GraphicsProfile.Original;
             if (!original && !String.IsNullOrEmpty(textureIndex))

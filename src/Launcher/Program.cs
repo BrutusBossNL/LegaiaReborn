@@ -80,6 +80,7 @@ namespace LegaiaReborn
         readonly TextBox report = Box(true);
         readonly Label buildStatus = Caption("Mystics builds from the ISO in its disc folder.", Gold);
         readonly Timer logTimer = new Timer { Interval = 125 };
+        readonly Timer playTimer = new Timer { Interval = 350 };
         readonly ConcurrentQueue<string> pendingLog = new ConcurrentQueue<string>();
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Visible = false, Style = ProgressBarStyle.Marquee };
         Button inspect, export, browse, playGame, startBuild, chooseBuilder, checkUpdates, openPackage, fullHd, originalGraphics, chooseTexture;
@@ -87,12 +88,16 @@ namespace LegaiaReborn
         string packageUrl;
         bool busy;
         string currentPage;
+        Process gameProcess;
+        bool gameWindowOpened;
+        string gameLaunchStatus;
 
         public Launcher() : this(new LauncherStore()) { }
 
         internal Launcher(LauncherStore store)
         {
             this.store = store;
+            playTimer.Tick += delegate { UpdatePlayStatus(); };
             Text = "Legaia II Reborn";
             ClientSize = new Size(1020, 680);
             MinimumSize = new Size(820, 600);
@@ -665,7 +670,8 @@ namespace LegaiaReborn
         {
             string executable = GamePath(BuildInstallation.GameExecutable);
             bool ready = executable != null && File.Exists(executable);
-            playGame.Enabled = !busy && ready;
+            playGame.Enabled = !busy && ready && gameProcess == null;
+            if (gameProcess != null) return;
             playStatus.Text = busy ? "Wait for the build operation to finish." :
                 ready ? GraphicsProfile.Name(store.Profile) + " graphics\n" + executable :
                 LauncherStore.IsManaged ? "RecompLauncher has not prepared a playable build." :
@@ -674,17 +680,43 @@ namespace LegaiaReborn
 
         void PlayGame()
         {
-            if (busy) return;
+            if (busy || gameProcess != null) return;
             string executable = GamePath(BuildInstallation.GameExecutable);
             if (executable == null || !File.Exists(executable)) { RefreshPlay(); return; }
             try
             {
-                using (MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile, store.TerrainEnabled, store.LightingEnabled, store.ModDisc)) { }
-                playStatus.Text = store.ModDisc.Length == 0 ?
+                gameProcess = MysticsLaunch.Start(store.PlayDirectory, store.TextureIndex, store.Profile,
+                    store.TerrainEnabled, store.LightingEnabled, store.ModDisc);
+                gameLaunchStatus = store.ModDisc.Length == 0 ?
                     "Started Legaia 2 with " + GraphicsProfile.Name(store.Profile) + " graphics." :
                     "Started Legaia 2 with " + Path.GetFileName(store.ModDisc) + ".";
+                gameWindowOpened = false;
+                playGame.Enabled = false;
+                playStatus.Text = "Opening Legaia 2…";
+                playTimer.Start();
             }
             catch (Exception error) { playStatus.Text = error.Message; }
+        }
+
+        void UpdatePlayStatus()
+        {
+            if (gameProcess.HasExited)
+            {
+                int exitCode = gameProcess.ExitCode;
+                gameProcess.Dispose();
+                gameProcess = null;
+                playTimer.Stop();
+                RefreshPlay();
+                playStatus.Text = gameWindowOpened && exitCode == 0 ? "Legaia 2 closed." :
+                    "Legaia 2 exited with code " + exitCode + ". See the game logs in userdata\\logs.";
+            }
+            else if (!gameWindowOpened)
+            {
+                gameProcess.Refresh();
+                if (gameProcess.MainWindowHandle == IntPtr.Zero) return;
+                gameWindowOpened = true;
+                playStatus.Text = gameLaunchStatus;
+            }
         }
 
         void ChooseTextureIndex()
@@ -782,7 +814,12 @@ namespace LegaiaReborn
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) logTimer.Dispose();
+            if (disposing)
+            {
+                logTimer.Dispose();
+                playTimer.Dispose();
+                if (gameProcess != null) gameProcess.Dispose();
+            }
             base.Dispose(disposing);
             if (disposing && windowIcon != null) windowIcon.Dispose();
         }

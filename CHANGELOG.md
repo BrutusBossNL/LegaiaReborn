@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Open modded discs through the standalone Windows game path so Play opens
+  a window and uses the active build's settings and memory card.
 - Keep all per-member controls in the Party tab. Reapply custom attributes
   when the game recalculates them and save them between launches.
 - Add per-member Art Blocks editing with a 14-block combat ceiling.

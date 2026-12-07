@@ -34,7 +34,7 @@ try {
             'patches/mystics-f1-menu.patch', 'patches/mystics-party-cheats.patch',
             'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch',
             'patches/mystics-party-editor.patch', 'patches/mystics-party-persistence.patch',
-            'patches/mystics-boot-text.patch',
+            'patches/mystics-boot-text.patch', 'patches/mystics-mod-disc.patch',
             'tests/MysticsMenuTests.cpp')
         if ($path -cnotin $extraSource -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
