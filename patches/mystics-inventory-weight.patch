@@ -244,7 +244,7 @@
              const auto field_limit = stat == ap ? read8(faddr - 1) : stat <= mp ? read16(faddr - 2) : override_limit(stat);
 --- a/runtime/src/dispatch.cpp
 +++ b/runtime/src/dispatch.cpp
-@@ -422,6 +422,53 @@
+@@ -422,6 +422,54 @@
  }
 
  void probe(Cpu &c, std::uint32_t pc) {
@@ -276,10 +276,11 @@
 +                c.r[5].d[0] = 0;
 +            return;
 +        case 0x00255270u: {
++            // Battle selection reserves stock and later returns it. Only skip the actual use.
 +            const auto use = ld32(c.r[29].w[0] + 16);
 +            if ((mask & reborn::unlimited_items) &&
 +                (use == 0x001BC4BCu || use == 0x001BCA94u ||
-+                 use == 0x00121064u || use == 0x00147460u))
++                 use == 0x00147460u))
 +                c.r[2].d[0] = ld8(c.r[3].w[0]);
 +            return;
 +        }
@@ -298,7 +299,7 @@
      if (pc == 0x001AFE70u) {
          if (reborn::swap_actor_names.load(std::memory_order_relaxed)) {
              const auto text = c.r[5].w[0];
-@@ -440,6 +487,7 @@
+@@ -440,6 +488,7 @@
              for (unsigned slot = 0; slot < reborn::members.size(); ++slot) {
                  if (ld8(reborn::field_roster + slot) == member) {
                      reborn::apply_field_overrides(member, ld16, st16);
