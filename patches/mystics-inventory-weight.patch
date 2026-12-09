@@ -1,0 +1,340 @@
+--- a/host/quickmenu.cpp
++++ b/host/quickmenu.cpp
+@@ -120,10 +120,11 @@
+ constexpr Command kAudioInput[] = {Command::resume, Command::volume, Command::speedup, Command::change_keys,
+     Command::ui_language, Command::game_language, Command::quit};
+ constexpr Command kCheats[] = {Command::resume, Command::random_encounters, Command::always_escape,
+-    Command::cheat_cash, Command::cheat_xp, Command::cheat_prevent_ko, Command::quit};
++    Command::cheat_cash, Command::cheat_xp, Command::cheat_prevent_ko,
++    Command::cheat_unlimited_items, Command::cheat_free_combine, Command::quit};
+ constexpr Command kParty[] = {Command::resume, Command::cheat_character, Command::stat_hp, Command::stat_mp,
+     Command::stat_ap, Command::stat_str, Command::stat_agl, Command::stat_cha, Command::stat_int, Command::stat_men,
+-    Command::stat_def_high, Command::stat_def_low, Command::stat_art_blocks,
++    Command::stat_def_high, Command::stat_def_low, Command::stat_art_blocks, Command::stat_weight,
+     Command::cheat_max_hp, Command::cheat_max_mp, Command::quit};
+ struct PlayerTab {
+     const char *label;
+@@ -227,7 +228,7 @@
+     }
+     case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
+     case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
+-    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks: {
++    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks: case Command::stat_weight: {
+         const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
+         const auto value = v.party_values[stat];
+         const auto max = value >> 16;
+@@ -237,6 +238,11 @@
+                 ps2::reborn::member_option(v.cheat_character, stat + 2);
+             shown += (v.cheat_mask & infinite) ? "  [X] INF" : "  [ ] INF";
+         }
++        if (stat == ps2::reborn::weight && max) {
++            const bool unlimited = (value & ps2::reborn::unlimited_weight) != 0;
++            shown = std::to_string(unlimited ? ps2::reborn::weight_limit : value & 255u);
++            shown += unlimited ? "  [X] INF" : "  [ ] INF";
++        }
+         if (v.party_custom[stat] && max) shown += "  *";
+         if (v.editing_stat == static_cast<int>(stat))
+             shown = v.stat_input == "0" && stat >= ps2::reborn::str
+@@ -247,6 +253,10 @@
+         return {"EXP multiplier", !v.cheats_available ? "Unavailable" : std::to_string(v.xp_factor) + "x"};
+     case Command::cheat_prevent_ko:
+         return {"Prevent KO", !v.cheats_available ? "Unavailable" : (v.cheat_mask & ps2::reborn::prevent_ko) ? "On" : "Off"};
++    case Command::cheat_unlimited_items:
++        return {"Unlimited Items", !v.cheats_available ? "Unavailable" : (v.cheat_mask & ps2::reborn::unlimited_items) ? "On" : "Off"};
++    case Command::cheat_free_combine:
++        return {"Free Combine", !v.cheats_available ? "Unavailable" : (v.cheat_mask & ps2::reborn::free_combine) ? "On" : "Off"};
+     case Command::cheat_cash:
+         return {"Unlimited Cash", !v.cheats_available ? "Unavailable" :
+             (v.cheat_mask & ps2::reborn::cash) ? "On" : "Off"};
+@@ -375,8 +385,8 @@
+     case Command::ui_language: case Command::game_language: case Command::cheat_xp:
+     case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
+     case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
+-    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks:
+-    case Command::cheat_prevent_ko: return c;
++    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks: case Command::stat_weight:
++    case Command::cheat_prevent_ko: case Command::cheat_unlimited_items: case Command::cheat_free_combine: return c;
+     default: return Command::none;
+     }
+ }
+--- a/host/quickmenu.hpp
++++ b/host/quickmenu.hpp
+@@ -24,7 +24,7 @@
+     cheat_character, cheat_max_hp, cheat_max_mp, cheat_cash,
+     ui_language, game_language, cheat_xp,
+     stat_hp, stat_mp, stat_ap, stat_str, stat_agl, stat_cha, stat_int, stat_men,
+-    stat_def_high, stat_def_low, stat_art_blocks, cheat_prevent_ko
++    stat_def_high, stat_def_low, stat_art_blocks, stat_weight, cheat_prevent_ko, cheat_unlimited_items, cheat_free_combine
+ };
+
+ // What the entries show; the window fills it in before each drawing.
+--- a/host/reborn_languages.hpp
++++ b/host/reborn_languages.hpp
+@@ -45,6 +45,9 @@
+     {"Art Blocks", "Kunstbloecke", "Blocs d'Art", "Art Blocks", "Bloques de Arte"},
+     {"Enter / A saves. Delete / X restores normal.", "Enter / A speichert. Entf / X setzt zurueck.", "Entree / A enregistre. Suppr / X reinitialise.", "Enter / A bewaart. Delete / X herstelt.", "Intro / A guarda. Supr / X restaura."},
+     {"EXP multiplier", "EP-Faktor", "Multiplicateur d EXP", "XP-vermenigvuldiger", "Multiplicador de EXP"},
++    {"Unlimited Items", "Unbegrenzte Items", "Objets illimites", "Onbeperkte items", "Objetos ilimitados"},
++    {"Free Combine", "Gratis kombinieren", "Combinaison gratuite", "Gratis combineren", "Combinar gratis"},
++    {"Weight", "Traglast", "Charge", "Draaggewicht", "Peso"},
+     {"Unlimited Cash", "Unbegrenzt Geld", "Argent illimite", "Onbeperkt geld", "Dinero ilimitado"},
+     {"Max HP", "Max. KP", "PV max.", "Max. HP", "PS max."},
+     {"Max MP", "Max. MP", "PM max.", "Max. MP", "PM max."},
+--- a/host/settings.cpp
++++ b/host/settings.cpp
+@@ -156,7 +156,7 @@
+             unsigned parsed = 0;
+             const auto result = std::from_chars(value.data(), value.data() + value.size(), parsed);
+             if (result.ec == std::errc{} && result.ptr == value.data() + value.size()) {
+-                if (name == "reborn_cheats") g_settings.reborn_cheat_mask = parsed & ((1u << 27) - 1);
++                if (name == "reborn_cheats") g_settings.reborn_cheat_mask = parsed & ps2::reborn::cheat_mask_limit;
+                 else if (parsed < ps2::reborn::xp_factors.size()) g_settings.reborn_xp_choice = parsed;
+             }
+         }
+--- a/host/window.cpp
++++ b/host/window.cpp
+@@ -1351,19 +1351,22 @@
+         menu_paint();
+         return;
+     }
+-    if (g_menu.player() && c >= Command::stat_hp && c <= Command::stat_art_blocks) {
++    if (g_menu.player() && c >= Command::stat_hp && c <= Command::stat_weight) {
+         const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
+         const auto value = party_value(stat);
+         if (ps2::reborn_cheats_available() && (value >> 16)) {
+             g_edit_stat = static_cast<int>(stat);
+-            g_stat_input = std::to_string(std::clamp(value & 65535u, 1u, value >> 16));
++            g_stat_input = std::to_string(std::clamp(value & (stat == ps2::reborn::weight ? 255u : 65535u), 1u, value >> 16));
+             g_stat_replace = true;
+         }
+         menu_paint();
+         return;
+     }
+-    if (g_menu.player() && c == Command::cheat_prevent_ko) {
+-        if (ps2::reborn_cheats_available()) change_cheat_mask(ps2::reborn::prevent_ko);
++    if (g_menu.player() && (c == Command::cheat_prevent_ko || c == Command::cheat_unlimited_items ||
++                            c == Command::cheat_free_combine)) {
++        const auto bit = c == Command::cheat_prevent_ko ? ps2::reborn::prevent_ko :
++            c == Command::cheat_unlimited_items ? ps2::reborn::unlimited_items : ps2::reborn::free_combine;
++        if (ps2::reborn_cheats_available()) change_cheat_mask(bit);
+         menu_paint();
+         return;
+     }
+@@ -1456,8 +1459,8 @@
+     case Command::ui_language: case Command::game_language: case Command::cheat_xp:
+     case Command::stat_hp: case Command::stat_mp: case Command::stat_ap: case Command::stat_str:
+     case Command::stat_agl: case Command::stat_cha: case Command::stat_int: case Command::stat_men:
+-    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks:
+-    case Command::cheat_prevent_ko:
++    case Command::stat_def_high: case Command::stat_def_low: case Command::stat_art_blocks: case Command::stat_weight:
++    case Command::cheat_prevent_ko: case Command::cheat_unlimited_items: case Command::cheat_free_combine:
+         break;  // the settings menu's (player_command)
+     case Command::quit:
+         std::fprintf(stderr, "[menu] Quit the game: the memory card is written, the game ends\n");
+@@ -1526,7 +1529,18 @@
+     if (g_menu.capturing()) return capture_event(e);
+     const auto toggle_infinite = [] {
+         const Command c = g_menu.side();
+-        if (!ps2::reborn_cheats_available() || c < Command::stat_hp || c > Command::stat_ap) return false;
++        if (!ps2::reborn_cheats_available()) return false;
++        if (c == Command::stat_weight) {
++            using namespace ps2::reborn;
++            if (!(party_value(weight) >> 16)) return false;
++            auto &setting = pcsettings::current().party_overrides[g_cheat_character][weight];
++            setting ^= unlimited_weight;
++            if (pcsettings::save()) party_overrides[g_cheat_character][weight].store(setting, std::memory_order_relaxed);
++            else setting ^= unlimited_weight;
++            menu_paint();
++            return true;
++        }
++        if (c < Command::stat_hp || c > Command::stat_ap) return false;
+         const auto stat = static_cast<unsigned>(c) - static_cast<unsigned>(Command::stat_hp);
+         const auto bit = stat == ps2::reborn::ap ? ps2::reborn::infinite_ap(g_cheat_character) :
+             ps2::reborn::member_option(g_cheat_character, stat + 2);
+--- a/runtime/include/ps2/reborn_cheats.hpp
++++ b/runtime/include/ps2/reborn_cheats.hpp
+@@ -38,16 +38,23 @@
+     return fingerprint == 0xf47209555618ddf6ull;
+ }
+
+-enum Stat : unsigned { hp, mp, ap, str, agl, cha, intel, men, def_high, def_low, art_blocks, stat_count };
+-inline constexpr std::array stat_names{"HP", "MP", "AP", "STR", "AGL", "CHA", "INT", "MEN", "DEF High", "DEF Low", "Art Blocks"};
+-inline constexpr std::array stat_keys{"str", "agl", "cha", "int", "men", "def_high", "def_low", "art_blocks"};
+-inline constexpr std::array<unsigned, stat_count> field_offsets{2, 6, 0x23, 8, 18, 20, 14, 16, 10, 12, 0x16};
+-inline constexpr std::array<unsigned, stat_count> battle_offsets{0x34, 0x38, 0x60, 0x0c, 0x24, 0x28, 0x1c, 0x20, 0x10, 0x14, 0x08};
++enum Stat : unsigned { hp, mp, ap, str, agl, cha, intel, men, def_high, def_low, art_blocks, weight, stat_count };
++inline constexpr std::array stat_names{"HP", "MP", "AP", "STR", "AGL", "CHA", "INT", "MEN", "DEF High", "DEF Low", "Art Blocks", "Weight"};
++inline constexpr std::array stat_keys{"str", "agl", "cha", "int", "men", "def_high", "def_low", "art_blocks", "weight"};
++inline constexpr std::array<unsigned, weight> field_offsets{2, 6, 0x23, 8, 18, 20, 14, 16, 10, 12, 0x16};
++inline constexpr std::array<unsigned, weight> battle_offsets{0x34, 0x38, 0x60, 0x0c, 0x24, 0x28, 0x1c, 0x20, 0x10, 0x14, 0x08};
+ inline constexpr unsigned battle_current_delta = 0x34;
+ inline constexpr std::uint32_t field_stats = 0x003fb7d0, field_roster = 0x003fdc9c, field_stride = 0x48;
+ inline constexpr unsigned art_units = 18, art_block_limit = 14;
+-constexpr unsigned override_limit(unsigned stat) { return stat == art_blocks ? art_block_limit : 999; }
++inline constexpr unsigned weight_limit = 255, unlimited_weight = 256;
++constexpr unsigned override_limit(unsigned stat) {
++    return stat == art_blocks ? art_block_limit : stat == weight ? weight_limit : 999;
++}
+ inline constexpr std::uint32_t prevent_ko = 1u << 26;
++inline constexpr std::uint32_t unlimited_items = 1u << 27;
++inline constexpr std::uint32_t free_combine = 1u << 28;
++inline constexpr std::uint32_t cheat_mask_limit = (free_combine << 1) - 1;
++inline std::atomic<std::uint32_t> cheat_mask{0};
+ constexpr std::uint32_t infinite_ap(unsigned member) { return 1u << (21 + member); }
+ inline std::array<std::array<std::atomic<std::uint32_t>, stat_count>, members.size()> stat_snapshot{};
+ inline std::array<std::array<std::atomic<unsigned>, stat_count>, members.size()> stat_edits{};
+@@ -64,7 +71,7 @@
+     if (result.ec != std::errc{} || result.ptr != value.data() + value.size()) return;
+     for (unsigned member = 0; member < members.size(); ++member) {
+         for (unsigned stat = str; stat < stat_count; ++stat) {
+-            if (parsed <= override_limit(stat) && key == party_override_key(member, stat))
++            if (parsed <= (stat == weight ? weight_limit | unlimited_weight : override_limit(stat)) && key == party_override_key(member, stat))
+                 overrides[member][stat] = parsed;
+         }
+     }
+@@ -95,12 +102,22 @@
+
+ template<class Read16, class Write16>
+ void apply_field_overrides(unsigned member, Read16 read16, Write16 write16) {
+-    for (unsigned stat = str; stat < stat_count; ++stat) {
++    for (unsigned stat = str; stat < weight; ++stat) {
+         const auto address = field_stats + member * field_stride + field_offsets[stat];
+         const auto override = party_overrides[member][stat].load(std::memory_order_relaxed);
+         const auto desired = stat == art_blocks ? override * art_units : override;
+         field_overrides[member][stat].apply(address, read16(address), desired, write16);
+     }
++}
++
++inline std::array<OverriddenValue, members.size()> weight_overrides{};
++template<class Read8, class Write8>
++void apply_weight_override(unsigned member, Read8 read8, Write8 write8) {
++    const auto address = field_stats + member * field_stride + 0x20;
++    const auto setting = party_overrides[member][weight].load(std::memory_order_relaxed);
++    const auto desired = setting & unlimited_weight ? weight_limit : setting;
++    const auto value = weight_overrides[member].apply(address, read8(address), desired, write8);
++    stat_snapshot[member][weight].store((weight_limit << 16) | value, std::memory_order_relaxed);
+ }
+
+ struct BattleOverrides {
+@@ -128,8 +145,14 @@
+             battle_overrides[slot] = {static_cast<unsigned>(active), {}, {}, {}, {}};
+     }
+     for (unsigned member = 0; member < members.size(); ++member) {
+-        if (recruited[member]) apply_field_overrides(member, read16, write16);
+-        else field_overrides[member] = {};
++        if (recruited[member]) {
++            apply_field_overrides(member, read16, write16);
++            apply_weight_override(member, read8, write8);
++        } else {
++            field_overrides[member] = {};
++            weight_overrides[member] = {};
++            stat_snapshot[member][weight].store(0, std::memory_order_relaxed);
++        }
+         const auto field = field_stats + member * field_stride;
+         std::uint32_t battle = 0;
+         BattleOverrides *active = nullptr;
+@@ -140,7 +163,7 @@
+                 break;
+             }
+         }
+-        for (unsigned stat = 0; stat < stat_count; ++stat) {
++        for (unsigned stat = 0; stat < weight; ++stat) {
+             const auto faddr = field + field_offsets[stat];
+             const auto baddr = battle + battle_offsets[stat];
+             const auto field_limit = stat == ap ? read8(faddr - 1) : stat <= mp ? read16(faddr - 2) : override_limit(stat);
+--- a/runtime/src/dispatch.cpp
++++ b/runtime/src/dispatch.cpp
+@@ -422,6 +422,46 @@
+ }
+
+ void probe(Cpu &c, std::uint32_t pc) {
++    switch (pc) {
++    case 0x001CD060u:  // recipe list: current material has stock
++    case 0x001CD140u:  // recipe availability count
++    case 0x001A3F80u:  // Combine's cached material count
++    case 0x00255378u:  // quantity-based inventory removal
++    case 0x00255270u:  // owned consumable stock before the store
++    case 0x001A15A0u: { // cached Camping Kit stock before the store
++        if (!reborn_cheats_available()) return;
++        const auto mask = reborn::cheat_mask.load(std::memory_order_relaxed);
++        const auto caller = c.r[31].w[0];
++        switch (pc) {
++        case 0x001CD060u:
++            if (mask & reborn::free_combine) c.r[3].d[0] = 1;
++            return;
++        case 0x001CD140u:
++            if (mask & reborn::free_combine) c.r[2].d[0] = 1;
++            return;
++        case 0x001A3F80u:
++            if (mask & reborn::free_combine) c.r[6].d[0] = c.r[2].d[0];
++            return;
++        case 0x00255378u:
++            if (((mask & reborn::free_combine) && caller == 0x001A3F64u) ||
++                ((mask & reborn::unlimited_items) && caller == 0x001A1588u))
++                c.r[5].d[0] = 0;
++            return;
++        case 0x00255270u: {
++            const auto use = ld32(c.r[29].w[0] + 16);
++            if ((mask & reborn::unlimited_items) &&
++                (use == 0x001A1900u || use == 0x00121064u || use == 0x00147460u))
++                c.r[2].d[0] = ld8(c.r[3].w[0]);
++            return;
++        }
++        case 0x001A15A0u:
++            if (mask & reborn::unlimited_items) c.r[2].d[0] = ld32(c.r[4].w[0] + 48);
++            return;
++        }
++        break;
++    }
++    default: break;
++    }
+     if (pc == 0x001AFE70u) {
+         if (reborn::swap_actor_names.load(std::memory_order_relaxed)) {
+             const auto text = c.r[5].w[0];
+@@ -440,6 +480,7 @@
+             for (unsigned slot = 0; slot < reborn::members.size(); ++slot) {
+                 if (ld8(reborn::field_roster + slot) == member) {
+                     reborn::apply_field_overrides(member, ld16, st16);
++                    reborn::apply_weight_override(member, ld8, st8);
+                     break;
+                 }
+             }
+--- a/runtime/src/system.cpp
++++ b/runtime/src/system.cpp
+@@ -127,7 +127,6 @@
+ // The aligned EE address and both switch values travel together from the host thread.
+ std::atomic<std::uint32_t> g_gameplay_assists{0};
+ std::atomic<bool> g_reborn_us{false};
+-std::atomic<std::uint32_t> g_reborn_cheat_mask{0};
+ reborn::StatCaps g_reborn_caps;
+ std::vector<reborn::BootTextSlot> g_reborn_boot_text;
+
+@@ -521,7 +520,7 @@
+     quick::frame_check();
+     apply_patches(false);
+     if (reborn_cheats_available()) {
+-        const auto mask = g_reborn_cheat_mask.load(std::memory_order_relaxed);
++        const auto mask = reborn::cheat_mask.load(std::memory_order_relaxed);
+         reborn_battle_writes(mask);
+         reborn::apply_party_editor(mask, ld8, ld16, ld32, st8, st16, st32);
+         g_reborn_caps.apply(mask, ld8, ld16, ld32, st16, st32);
+@@ -636,7 +635,7 @@
+ bool reborn_cheats_available() { return g_reborn_us.load(std::memory_order_relaxed); }
+
+ void set_reborn_cheats(std::uint32_t mask) {
+-    g_reborn_cheat_mask.store(mask, std::memory_order_relaxed);
++    reborn::cheat_mask.store(mask, std::memory_order_relaxed);
+ }
+
+ void set_gameplay_assists(std::uint32_t address, bool no_random_encounters, bool always_escape) {
+--- a/scripts/port.sh
++++ b/scripts/port.sh
+@@ -205,7 +205,7 @@
+
+ reborn_probes=()
+ if [ "$name" = legaia2 ] && [ "$(basename "$elf")" = SLUS_204.14 ]; then
+-  printf '%s\n' 00253400 00266534 001AFE70 > "$game/reborn-probes.txt"
++  printf '%s\n' 00253400 00266534 001AFE70 001CD060 001CD140 001A3F80 00255378 00255270 001A15A0 > "$game/reborn-probes.txt"
+   reborn_probes=(--probes "$game/reborn-probes.txt")
+ fi
+ translate() { "$tools/eerecomp" "$elf" "${reborn_probes[@]}" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${toggles[@]}" --out "$generated" | tail -1; }

@@ -12,6 +12,8 @@
 
 ### New
 
+- Add Unlimited Items, Free Combine and per-member equipment weight
+  controls to the F1 overlay for the US game build.
 - Extend the clothed Maya and Velna model swap to exploration and scene
   archives, with a replacement status portrait and menu names.
 - Build a local clothed Maya and Velna appearance swap for battles and

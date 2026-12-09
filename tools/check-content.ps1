@@ -36,7 +36,7 @@ try {
             'patches/mystics-resource-overlays.patch', 'patches/mystics-reward-xp.patch',
             'patches/mystics-party-editor.patch', 'patches/mystics-party-persistence.patch',
             'patches/mystics-boot-text.patch', 'patches/mystics-mod-disc.patch', 'patches/mystics-actor-swap-names.patch',
-            'tests/MysticsMenuTests.cpp')
+            'patches/mystics-inventory-weight.patch', 'tests/MysticsMenuTests.cpp')
         if ($path -cnotin $extraSource -and
             $path -notmatch '(?i)(\.(md|cs|ps1|yml|yaml|json|txt)$|(^|/)(LICENSE|\.gitignore|\.gitattributes)$)') {
             throw "File is outside source allowlist: $path"

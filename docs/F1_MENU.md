@@ -31,7 +31,10 @@ installation in `userdata/settings.ini`. Current HP, MP and AP edits apply
 after the overlay closes and then follow normal gameplay. A game save can
 preserve fields that the save format stores, including the cash balance.
 The runtime checks the US boot executable's size and fingerprint before
-enabling the new options. Item consumption is not modified.
+enabling the new options. **Unlimited Items** keeps owned consumables in stock
+when used in the field or in battle. **Free Combine** removes the material
+requirements for equipment recipes and preserves material stock. The recipe
+still uses the base piece of equipment.
 
 The **Party** tab edits current HP, MP and AP within their displayed
 limits. Select a row and press Enter or A, then type the value or use the
@@ -44,6 +47,11 @@ reapplies custom attributes after field stat recalculation and when active
 battle slots change. Delete or controller X in the edit box restores the
 game's value for that attribute or for Art Blocks. Asterisks mark saved
 custom values.
+**Weight** sets a recruited member's equipment capacity from
+1 to 255. Enter or A opens the editor. Delete or controller X restores the
+normal capacity. I, Y or right-click toggles the unlimited capacity setting
+(255, the maximum the game represents) and preserves the previous manual
+setting. The carrying capacity applies in Equip and Combine.
 Unrecruited members have no editable values.
 [Legaia 2 combat guide](https://gamefaqs.gamespot.com/ps2/520833-legaia-2-duel-saga/faqs/24585)
 
@@ -70,6 +78,7 @@ git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-boot-text.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-mod-disc.patch
 git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-actor-swap-names.patch
+git apply --no-index --ignore-space-change "--directory=$engine" patches/mystics-inventory-weight.patch
 ```
 
 Rebuild with the normal Mystics build. If the matching native build already
