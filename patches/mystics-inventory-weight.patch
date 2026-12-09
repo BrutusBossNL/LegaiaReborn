@@ -244,7 +244,7 @@
              const auto field_limit = stat == ap ? read8(faddr - 1) : stat <= mp ? read16(faddr - 2) : override_limit(stat);
 --- a/runtime/src/dispatch.cpp
 +++ b/runtime/src/dispatch.cpp
-@@ -422,6 +422,46 @@
+@@ -422,6 +422,53 @@
  }
 
  void probe(Cpu &c, std::uint32_t pc) {
@@ -254,6 +254,8 @@
 +    case 0x001A3F80u:  // Combine's cached material count
 +    case 0x00255378u:  // quantity-based inventory removal
 +    case 0x00255270u:  // owned consumable stock before the store
++    case 0x001BC4CCu:  // cached field item stock
++    case 0x001BCAA4u:
 +    case 0x001A15A0u: { // cached Camping Kit stock before the store
 +        if (!reborn_cheats_available()) return;
 +        const auto mask = reborn::cheat_mask.load(std::memory_order_relaxed);
@@ -276,10 +278,15 @@
 +        case 0x00255270u: {
 +            const auto use = ld32(c.r[29].w[0] + 16);
 +            if ((mask & reborn::unlimited_items) &&
-+                (use == 0x001A1900u || use == 0x00121064u || use == 0x00147460u))
++                (use == 0x001BC4BCu || use == 0x001BCA94u ||
++                 use == 0x00121064u || use == 0x00147460u))
 +                c.r[2].d[0] = ld8(c.r[3].w[0]);
 +            return;
 +        }
++        case 0x001BC4CCu:
++        case 0x001BCAA4u:
++            if ((mask & reborn::unlimited_items) && c.r[2].sd[0] > 0) ++c.r[2].sd[0];
++            return;
 +        case 0x001A15A0u:
 +            if (mask & reborn::unlimited_items) c.r[2].d[0] = ld32(c.r[4].w[0] + 48);
 +            return;
@@ -291,7 +298,7 @@
      if (pc == 0x001AFE70u) {
          if (reborn::swap_actor_names.load(std::memory_order_relaxed)) {
              const auto text = c.r[5].w[0];
-@@ -440,6 +480,7 @@
+@@ -440,6 +487,7 @@
              for (unsigned slot = 0; slot < reborn::members.size(); ++slot) {
                  if (ld8(reborn::field_roster + slot) == member) {
                      reborn::apply_field_overrides(member, ld16, st16);
@@ -334,7 +341,7 @@
  reborn_probes=()
  if [ "$name" = legaia2 ] && [ "$(basename "$elf")" = SLUS_204.14 ]; then
 -  printf '%s\n' 00253400 00266534 001AFE70 > "$game/reborn-probes.txt"
-+  printf '%s\n' 00253400 00266534 001AFE70 001CD060 001CD140 001A3F80 00255378 00255270 001A15A0 > "$game/reborn-probes.txt"
++  printf '%s\n' 00253400 00266534 001AFE70 001CD060 001CD140 001A3F80 00255378 00255270 001BC4CC 001BCAA4 001A15A0 > "$game/reborn-probes.txt"
    reborn_probes=(--probes "$game/reborn-probes.txt")
  fi
  translate() { "$tools/eerecomp" "$elf" "${reborn_probes[@]}" --entries "$game/entries.txt" "${modules[@]}" "${overlays[@]}" "${toggles[@]}" --out "$generated" | tail -1; }
